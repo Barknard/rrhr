@@ -46,6 +46,7 @@ const phaseOf = (anim, ph) => (((anim.gait + ph) % 1) + 1) % 1;
 
 export const stomper = {
   key: 'stomper',
+  tilt: { body: 'torso', pz: 4, unsprung: ['leg'] }, // body pitch variants (tilt.js)
   stride: (4 * STOMPER_REACH) / VOX, // tiles per gait cycle: exactly what a planted foot covers, so no skating
   sets: { torso: partSet(torso), leg: partSet(leg, GAIT_PHASES) },
   pose(anim, car, t) {

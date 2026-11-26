@@ -1,14 +1,17 @@
 import { Z_SCALE } from '../core/iso.js';
-import { composite, stamp } from './world/composite.js';
-import { drawFx, drawDisc, pixelLine } from './fx/drawFx.js';
+import { composite } from './world/composite.js';
+import { drawStamps, drawCraters } from './world/scars.js';
+import { drawFx, drawDisc } from './fx/drawFx.js';
 import { bakeModel } from './voxel/bake.js';
 import { framesToCanvases } from './vehicleDraw.js';
+import { shadowShape } from './shadow.js';
 import { FLYOFF_TIME, FLYOFF_SINK } from '../physics/carPhysics.js';
-import { stackModel, beaconModel, crateModel, mineModel, flatSawModel, STACK_TOP, BEACON_TOP } from './props.js';
+import { stackModel, beaconModel, crateModel, STACK_TOP, BEACON_TOP } from './props.js';
+import { LOOK_LIST, DRAW_BY_ENTITY, CAR_DRAWS } from './weapons/index.js';
 
-// Draws a whole frame of the race in HD: the animated world, road stamps, launch pads, ground effects,
-// then everything standing on the track depth-sorted (props, crates, mines, fire, saws, harpoons,
-// vehicles, trailers), then flying effects and the flash. Browser only.
+// Draws a whole frame of the race in HD: the animated world, road marks and craters, launch pads, ground effects,
+// then everything standing on the track depth-sorted (props, crates, every weapon's entities as its look draws
+// them, vehicles, trailers), then flying effects and the flash. Browser only.
 export { STACK_TOP };
 
 export function bakeSceneSprites() {
@@ -16,23 +19,27 @@ export function bakeSceneSprites() {
     stack: framesToCanvases(bakeModel(stackModel(), 1))[0],
     beacon: framesToCanvases(bakeModel(beaconModel(), 1))[0],
     crate: framesToCanvases(bakeModel(crateModel(), 32)),
-    mine: framesToCanvases(bakeModel(mineModel(), 1))[0],
-    saw: framesToCanvases(bakeModel(flatSawModel(), 32)),
+    weapons: Object.fromEntries(LOOK_LIST.filter(l => l.bake).map(l => [l.key, l.bake()])), // each look's own sprites
   };
 }
 
-let shadowCanvas = null;
-function shadow() {
-  if (shadowCanvas) return shadowCanvas;
-  const w = 56, h = 28, c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  g.fillStyle = '#05030a';
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const d = Math.hypot((x - w / 2 + 0.5) / (w / 2), (y - h / 2 + 0.5) / (h / 2));
-    if (d < 1 && ((x + y) & 1) === 0) g.fillRect(x, y, 1, 1);
-  }
-  return (shadowCanvas = c);
+const DEFAULT_SIZE = [1.2, 0.8]; // a car with no stats (never in a real race) still casts a shadow
+
+// A vehicle shadow (shadow.js) as a canvas, made the first time that shape is drawn.
+function shadowCanvas(sh) {
+  if (sh.canvas) return sh.canvas;
+  const c = document.createElement('canvas');
+  c.width = sh.w; c.height = sh.h;
+  const g = c.getContext('2d'), id = g.createImageData(sh.w, sh.h);
+  new Uint32Array(id.data.buffer).set(sh.px);
+  g.putImageData(id, 0, 0);
+  return (sh.canvas = c);
+}
+// On the ground under a car or trailer: sized from its footprint, turned with its heading, smaller and thinner
+// the higher it is above that spot. Drawn before any standing item, so it never lands on another car.
+function castShadow(ctx, sx, sy, size, heading, height) {
+  const sh = shadowShape(size, heading, height);
+  ctx.drawImage(shadowCanvas(sh), Math.round(sx) - sh.ox, Math.round(sy) - sh.oy);
 }
 
 // A car flying off the track tumbles (rolls by its spin) and swells toward the camera at the top of the arc,
@@ -52,8 +59,9 @@ export function drawScene(ctx, s) {
   const { race, world, cam, t, fx, sprites, vdraw } = s;
   const view = (gx, gy, zPx = 0) => [world.origin.x + (gx - gy) * 28 - cam.x, world.origin.y + (gx + gy) * 14 - zPx - cam.y];
 
-  for (const st of fx.stamps) { const [x, y] = world.toLayer(st.x, st.y, st.z ?? 0); stamp(world, x, y, st.r, st.type, st.strength); }
+  drawStamps(world, race.track, fx.stamps); // marks are written into the world once, never redrawn
   fx.stamps.length = 0;
+  drawCraters(world, race);
   composite(world, cam.x, cam.y, t, s.frame.u32, s.viewW, s.viewH);
   ctx.putImageData(s.frame.img, 0, 0);
 
@@ -89,88 +97,56 @@ export function drawScene(ctx, s) {
       }
     });
   }
-  for (const c of race.crates) {
-    if (!c.active) continue;
-    add(c.x, c.y, () => {
-      const [x, y] = view(c.x, c.y, c.z * Z_SCALE);
-      drawDisc(ctx, x, y + 1, 6, 6, 0x05030a);
-      blit(ctx, sprites.crate[Math.floor(t * 5 + c.s) % 32], x, y - 8 - Math.round(Math.sin(t * 4 + c.s) * 2.5));
-    });
-  }
+  // a mystery crate, spinning and bobbing (phase: where in its spin it is); a look may draw one too (a decoy)
+  const crate = (gx, gy, gz, phase) => {
+    const [x, y] = view(gx, gy, gz * Z_SCALE);
+    drawDisc(ctx, x, y + 1, 6, 6, 0x05030a);
+    blit(ctx, sprites.crate[Math.floor(t * 5 + phase) % 32], x, y - 8 - Math.round(Math.sin(t * 4 + phase) * 2.5));
+  };
+  for (const c of race.crates) if (c.active) add(c.x, c.y, () => crate(c.x, c.y, c.z, c.s));
+  const k = { view, t, sprites, blit, crate, Z_SCALE }; // what a look's draw gets
   for (const e of race.entities) {
-    if (e.type === 'fire') {
-      add(e.x, e.y, () => {
-        const [x, y] = view(e.x, e.y, e.z * Z_SCALE), fade = Math.max(0.3, 1 - e.age / 5);
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawDisc(ctx, x, y, 14 * fade, 6, 0x802a08); ctx.restore();
-        for (let i = 0; i < 8 * fade; i++) {
-          const a = i * 2.4 + t * 3, r = (i % 4) * 3, fy = y - ((t * 30 + i * 9) % 14);
-          drawDisc(ctx, x + Math.cos(a) * r * 1.6, fy + Math.sin(a) * r * 0.5, 2.5 - ((t * 30 + i * 9) % 14) / 8, 16, [0xff3d00, 0xffb21e, 0xfff3a0][i % 3]);
-        }
-      });
-    } else if (e.type === 'mine') {
-      add(e.x, e.y, () => {
-        const [x, y] = view(e.x, e.y, e.z * Z_SCALE);
-        if (e.age >= 0.5) {
-          const cols = ['#6b2bb8', '#b14dff', '#e2b3ff'];
-          for (let k = 0; k < 3; k++) {
-            const rx = 24 - k * 7;
-            ctx.fillStyle = cols[k];
-            for (let q = 0; q < 36; q++) {
-              if (q % 4 === 0) continue;
-              const a = (q / 36) * 6.283 + t * (2 + k * 1.5);
-              ctx.fillRect(Math.round(x + Math.cos(a) * rx), Math.round(y + Math.sin(a) * rx * 0.5), 2, 1);
-            }
-          }
-        }
-        blit(ctx, sprites.mine, x, y);
-        if (Math.floor(t * 5) % 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawDisc(ctx, x, y - 5, 4, 10, 0xff2440); ctx.restore(); }
-      });
-    } else if (e.type === 'saw') {
-      add(e.x, e.y, () => {
-        const [x, y] = view(e.x, e.y, e.z * Z_SCALE), [gx, gy] = view(e.x, e.y, (e.z - 4) * Z_SCALE);
-        drawDisc(ctx, gx, gy + 1, 6, 7, 0x05030a);
-        blit(ctx, sprites.saw[Math.floor(t * 40) % 32], x, y);
-      });
-    } else if (e.type === 'harpoon') {
-      add(e.x, e.y, () => {
-        const [x, y] = view(e.x, e.y, e.z * Z_SCALE), [ox, oy] = view(e.owner.x, e.owner.y, (e.owner.z + 5) * Z_SCALE);
-        pixelLine(ctx, ox, oy + 1, x, y + 1, '#5a4a30'); pixelLine(ctx, ox, oy, x, y, '#d8c49a');
-        ctx.fillStyle = '#e8e8f0'; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5);
-        ctx.fillStyle = '#6a7080'; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
-      });
-    }
+    const look = DRAW_BY_ENTITY[e.type];
+    if (look) add(e.x, e.y, () => look.draw(ctx, e, k, sprites.weapons[look.key]));
   }
   // a vehicle's composite spans 112 px around its anchor: skip any whose box is entirely off the view
   const onScreen = (gx, gy, zPx) => { const [x, y] = view(gx, gy, zPx); return x > -112 && x < s.viewW + 112 && y > -112 && y < s.viewH + 112; };
   for (const v of s.vehicles) {
     const { car, rig, baked, anim } = v;
-    if (car.wrecked || sunk(car)) continue;
-    if (onScreen(car.x, car.y, car.z * Z_SCALE)) add(car.x, car.y, () => {
+    if (sunk(car)) continue; // a wreck stays on the track as a burnt hulk until it respawns (anim.js)
+    const size = car.stats?.size ?? DEFAULT_SIZE;
+    if (onScreen(car.x, car.y, car.z * Z_SCALE)) {
       const g = race.track.groundAt(car.x, car.y);
-      if (Number.isFinite(g) && !car.fallen) { const [sx, sy] = view(car.x, car.y, g * Z_SCALE); ctx.drawImage(shadow(), Math.round(sx) - 28, Math.round(sy) - 12); }
-      const [x, y] = view(car.x, car.y, car.z * Z_SCALE);
-      vdraw.blit(ctx, baked, rig.pose(anim, car, t), car.heading, x, y, tumbleOf(car));
-      if (car.bomb) {
-        const [bx, by] = view(car.x, car.y, car.z * Z_SCALE + 44);
-        drawDisc(ctx, bx, by, 4, 16, 0x16141c, 0x4a4652);
-        ctx.fillStyle = Math.floor(t * (car.bomb.fuse < 1.5 ? 14 : 6)) % 2 ? '#ff3b5c' : '#ffe14a';
-        ctx.fillRect(Math.round(bx) + 2, Math.round(by) - 7, 2, 3);
-      }
-      if (car.human) {
-        const [hx, hy] = view(car.x, car.y, car.z * Z_SCALE + 54 + Math.sin(t * 5) * 2);
-        ctx.fillStyle = '#000'; ctx.fillRect(Math.round(hx) - 4, Math.round(hy) - 1, 9, 6);
-        ctx.fillStyle = car.color;
-        ctx.fillRect(Math.round(hx) - 3, Math.round(hy), 7, 1); ctx.fillRect(Math.round(hx) - 2, Math.round(hy) + 1, 5, 1);
-        ctx.fillRect(Math.round(hx) - 1, Math.round(hy) + 2, 3, 1); ctx.fillRect(Math.round(hx), Math.round(hy) + 3, 1, 1);
-      }
-    });
-    if (rig.trailerPose && car.trailers && !car.wrecked) {
-      car.trailers.forEach((tr, index) => onScreen(tr.x, tr.y, tr.z * Z_SCALE) && add(tr.x, tr.y, () => {
+      if (Number.isFinite(g) && !car.fallen) { const [sx, sy] = view(car.x, car.y, g * Z_SCALE); castShadow(ctx, sx, sy, size, car.heading, car.z - g); }
+      add(car.x, car.y, () => {
+        const [x, y] = view(car.x, car.y, car.z * Z_SCALE);
+        vdraw.drawVehicle(ctx, v, x, y, t, tumbleOf(car));
+        for (const d of CAR_DRAWS) d.draw(ctx, car, k, sprites.weapons[d.key]); // a weapon's mark on a car (a shield, a stun)
+        if (car.bomb) {
+          const [bx, by] = view(car.x, car.y, car.z * Z_SCALE + 44);
+          drawDisc(ctx, bx, by, 4, 16, 0x16141c, 0x4a4652);
+          ctx.fillStyle = Math.floor(t * (car.bomb.fuse < 1.5 ? 14 : 6)) % 2 ? '#ff3b5c' : '#ffe14a';
+          ctx.fillRect(Math.round(bx) + 2, Math.round(by) - 7, 2, 3);
+        }
+        if (car.human) {
+          const [hx, hy] = view(car.x, car.y, car.z * Z_SCALE + 54 + Math.sin(t * 5) * 2);
+          ctx.fillStyle = '#000'; ctx.fillRect(Math.round(hx) - 4, Math.round(hy) - 1, 9, 6);
+          ctx.fillStyle = car.color;
+          ctx.fillRect(Math.round(hx) - 3, Math.round(hy), 7, 1); ctx.fillRect(Math.round(hx) - 2, Math.round(hy) + 1, 5, 1);
+          ctx.fillRect(Math.round(hx) - 1, Math.round(hy) + 2, 3, 1); ctx.fillRect(Math.round(hx), Math.round(hy) + 3, 1, 1);
+        }
+      });
+    }
+    if (rig.trailerPose && car.trailers) {
+      car.trailers.forEach((tr, index) => {
+        if (!onScreen(tr.x, tr.y, tr.z * Z_SCALE)) return;
         const g = race.track.groundAt(tr.x, tr.y);
-        if (Number.isFinite(g)) { const [sx, sy] = view(tr.x, tr.y, g * Z_SCALE); ctx.drawImage(shadow(), Math.round(sx) - 28, Math.round(sy) - 12); }
-        const [x, y] = view(tr.x, tr.y, tr.z * Z_SCALE);
-        vdraw.blit(ctx, baked, rig.trailerPose(anim, { ...tr, index }, car, t), tr.heading, x, y);
-      }));
+        if (Number.isFinite(g)) { const [sx, sy] = view(tr.x, tr.y, g * Z_SCALE); castShadow(ctx, sx, sy, size, tr.heading, tr.z - g); }
+        add(tr.x, tr.y, () => {
+          const [x, y] = view(tr.x, tr.y, tr.z * Z_SCALE);
+          vdraw.blit(ctx, baked, rig.trailerPose(anim, { ...tr, index }, car, anim.hulk ? anim.t : t), tr.heading, x, y, null, vdraw.lookFor(anim, rig));
+        });
+      });
     }
   }
   items.sort((a, b) => a.d - b.d);

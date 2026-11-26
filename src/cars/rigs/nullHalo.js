@@ -41,6 +41,7 @@ function ring(tilt) {
 
 export const nullHalo = {
   key: 'nullHalo',
+  tilt: { body: 'hull', pz: 4 }, // body pitch variants (tilt.js)
   sets: { hull: partSet(hull), ringA: partSet(() => ring({ roll: 0.55 })), ringB: partSet(() => ring({ pitch: -0.5 })) },
   pose(anim, car, t) {
     const b = bodyOffset(anim, { travel: 0.4, lean: 1.8 });

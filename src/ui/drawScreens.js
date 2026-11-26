@@ -1,19 +1,24 @@
 import { textWidth } from './uiFont.js'; // numeric-scale width: flame text, wrapping and letter boxes size text per call
 import { COLOR, LAYOUT, TIMING, tint, smoke, drawStyled, styledWidth } from './theme.js';
-import { MENU, OPTIONS, RIDE_ROWS, SERIES_ITEMS, driverList, vehicleList, pickedDriver, pickedVehicle } from './screens.js';
+import { MENU, OPTIONS, RIDE_ROWS, SERIES_ITEMS, driverList, vehicleList, pickedDriver, pickedVehicle, storeRows } from './screens.js';
 import { drawIcon, WEAPON_INFO } from './icons.js';
 import { WEAPONS } from '../combat/weapons.js';
 import { statBars } from '../drivers/drivers.js';
 import { CLASSES } from '../cars/carStats.js';
 import { driverDef, vehicleStats } from '../series/bosses.js';
 import { softKeys } from './softKeyboard.js';
+import { padText } from '../game/gamepad.js';
+import { kbIndex } from './screens.js';
+import { ECONOMY, LINES, MAX_LEVEL, money } from '../series/economy.js';
+import { priceOf, canSellBack, statLines } from '../series/store.js';
 
 // Draws whichever front-end screen is active, at 640x360. assets: { lava, showcase, portrait(key, frame), hits? }.
 // Each screen registers its clickable rectangles in assets.hits as it draws (see pointer() in screens.js).
 const W = 640, H = 360;
 const hit = (a, x, y, w, h, action) => a.hits?.add(x, y, w, h, action);
 // Touch mode swaps the keyboard hints for one tap hint.
-const footer = (ctx, s, text, y = LAYOUT.footerY) => drawStyled(ctx, s.touch ? TOUCH_HINT : text, W / 2, y, 'small', 'muted', { align: 'center' });
+const hint = (s, text) => (s.touch ? TOUCH_HINT : s.pad ? padText(text) : text); // a controller was the last thing used: say A, B and D-PAD
+const footer = (ctx, s, text, y = LAYOUT.footerY) => drawStyled(ctx, hint(s, text), W / 2, y, 'small', 'muted', { align: 'center' });
 export const TOUCH_HINT = 'TAP TO PICK';
 const FIRE = COLOR.fire;
 const box = (ctx, x, y, w, h, fill = COLOR.panel, edge = COLOR.panelEdge) => {
@@ -61,8 +66,8 @@ function drawGate(ctx, s, a = {}) {
   flameText(ctx, 'HOLD IT', cx, 40, 6, s.t);
   flameText(ctx, 'RIGHT THERE', cx, 84, 5, s.t + 0.37);
   GATE_TEXT.forEach((l, i) => drawStyled(ctx, l, cx, 136 + i * 16, 'body', 'text', { align: 'center' }));
-  if (blink(s.t, 1.6)) (s.touch ? GATE_PROMPT_TOUCH : GATE_PROMPT).forEach((l, i) => drawStyled(ctx, l, cx, 268 + i * 16, 'body', 'gold', { align: 'center' }));
-  if (!s.touch) drawStyled(ctx, 'ESC TO LEAVE', cx, 312, 'small', 'hint', { align: 'center' });
+  if (blink(s.t, 1.6)) (s.touch ? GATE_PROMPT_TOUCH : GATE_PROMPT).forEach((l, i) => drawStyled(ctx, s.pad && !s.touch ? padText(l) : l, cx, 268 + i * 16, 'body', 'gold', { align: 'center' }));
+  if (!s.touch) drawStyled(ctx, hint(s, 'ESC TO LEAVE'), cx, 312, 'small', 'hint', { align: 'center' });
   hit(a, 0, 0, W, H, { a: 'ok' });
 }
 
@@ -163,19 +168,30 @@ function statBar(ctx, b, x, y, w, h, pctX) {
 
 const MOD_LABELS = [['TOP SPEED', 'speed'], ['ACCEL', 'accel'], ['HANDLING', 'handling'], ['GRIP', 'grip'], ['ARMOR', 'armor']];
 
+// The choosing screen's character panel (the animated sprite, or the bust) and the driver card beside it.
+export const SELECT_PANEL = { x: 10, y: 40, w: 220, h: 196 }, SELECT_CARD = { x: 240, y: 40, w: 390, h: 196 };
+
 // Phase 1, full screen: a big portrait on a spotlight, the driver's card, and the roster strip along the bottom.
 function drawDriverPhase(ctx, s, a) {
   a.lava.draw(ctx, s.t, 1);
   const list = driverList(s), sel = s.select, dKey = pickedDriver(s), d = driverDef(dKey);
   if (!s.captionOn) flameText(ctx, 'CHOOSE YOUR DRIVER', W / 2, 8, 4, s.t);
 
-  box(ctx, 10, 40, 220, 196, COLOR.panelSoft);
-  for (let r = 90; r > 0; r -= 10) { ctx.fillStyle = smoke(r * 1.6); ctx.beginPath(); ctx.ellipse(120, 150, r, r * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
-  const p = a.portrait(dKey, frameOf(dKey, s.t));
+  const P = SELECT_PANEL;
+  box(ctx, P.x, P.y, P.w, P.h, COLOR.panelSoft);
+  const spr = a.sprite?.frame(dKey, s.t); // the animated character, waist up, cut by the panel's bottom edge
+  const lightY = spr ? 160 : 150; // the smoky spotlight sits behind his chest
+  for (let r = 90; r > 0; r -= 10) { ctx.fillStyle = smoke(r * 1.6); ctx.beginPath(); ctx.ellipse(120, lightY, r, r * 0.9, 0, 0, Math.PI * 2); ctx.fill(); }
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(p.canvas, Math.round(120 - p.canvas.width), Math.round(232 - p.canvas.height * 2), p.canvas.width * 2, p.canvas.height * 2);
+  if (spr) {
+    ctx.drawImage(spr.canvas, Math.round(P.x + (P.w - spr.w) / 2), P.y + P.h - 1 - spr.h);
+    a.sprite.warm(dKey); // spare time: the next frame of his loop
+  } else { // no sprite drawn for this driver yet: the voxel bust
+    const p = a.portrait(dKey, frameOf(dKey, s.t));
+    ctx.drawImage(p.canvas, Math.round(120 - p.canvas.width), Math.round(232 - p.canvas.height * 2), p.canvas.width * 2, p.canvas.height * 2);
+  }
 
-  box(ctx, 240, 40, 390, 196);
+  box(ctx, SELECT_CARD.x, SELECT_CARD.y, SELECT_CARD.w, SELECT_CARD.h);
   drawStyled(ctx, d.name, 250, 48, 'heading', 'gold');
   drawStyled(ctx, `AKA ${d.short}`.toUpperCase(), 250, 68, 'small', 'muted');
   wrap(d.look, SELECT_CARD_W).slice(0, 2).forEach((l, i) => drawStyled(ctx, l, 250, 80 + i * 9, 'small', 'text'));
@@ -273,7 +289,7 @@ function drawRidePhase(ctx, s, a, dt) {
   button(ctx, a, s, 10, 276, 140, 48, 'BACK', row === 'back', { a: 'select', i: RIDE_ROWS.indexOf('back') }, 'heading');
   button(ctx, a, s, 428, 276, 202, 48, s.mode === 'series' && !s.online ? 'START SERIES' : 'GO TO RACE', row === 'go', { a: 'select', i: RIDE_ROWS.indexOf('go') }, 'heading');
   const help = { vehicle: 'LEFT/RIGHT CHANGE RIDE', forward: 'LEFT/RIGHT CHANGE GUN', drop: 'LEFT/RIGHT CHANGE DROP', go: 'ENTER TO RACE', back: 'ENTER TO CHANGE DRIVER' }[row];
-  if (!s.touch) drawStyled(ctx, help, 289, 296, 'small', 'text', { align: 'center' });
+  if (!s.touch) drawStyled(ctx, hint(s, help), 289, 296, 'small', 'text', { align: 'center' });
   footer(ctx, s, 'UP/DOWN CHOOSE   LEFT/RIGHT CHANGE   ENTER CONFIRM   ESC CHANGE DRIVER');
 }
 
@@ -316,36 +332,39 @@ function letterBoxes(ctx, text, slots, cx, y, t, scale = 4) {
 }
 
 // The tap keyboard, in touch mode: each key is a tap region (pointer() in screens.js types it).
+const keysShown = s => s.touch || s.pad; // a controller needs the keys on screen too (its cursor walks over them)
 function drawKeys(ctx, s, a) {
-  for (const key of softKeys(s.screen)) {
-    box(ctx, key.x, key.y, key.w, key.h, COLOR.panelStrong, key.k === 'OK' ? COLOR.ok : COLOR.panelEdge);
+  const cursor = s.pad && !s.touch ? kbIndex(s) : -1;
+  softKeys(s.screen).forEach((key, i) => {
+    box(ctx, key.x, key.y, key.w, key.h, i === cursor ? COLOR.rowHi : COLOR.panelStrong, i === cursor ? COLOR.gold : key.k === 'OK' ? COLOR.ok : COLOR.panelEdge);
     const label = key.k === 'SPC' ? '_' : key.k, small = label.length > 1;
     drawStyled(ctx, label, key.x + key.w / 2, key.y + (small ? 11 : 5), small ? 'body' : 'heading', key.k === 'OK' ? 'ok' : 'gold', { align: 'center' });
     hit(a, key.x, key.y, key.w, key.h, { a: 'key', k: key.k });
-  }
+  });
 }
 
+const PAD_NAME_HELP = 'D-PAD AND A PICK LETTERS   Y DELETES   START WHEN DONE'; // (the keys cover the footer)
 function drawName(ctx, s, a) {
   a.lava.draw(ctx, s.t, 2);
   flameText(ctx, 'WHO ARE YOU?', W / 2, 50, 6, s.t);
-  drawStyled(ctx, s.touch ? 'TAP YOUR NAME. YOUR FRIENDS WILL SEE IT IN THE LOBBY.' : 'TYPE YOUR NAME. YOUR FRIENDS WILL SEE IT IN THE LOBBY.', W / 2, 108, 'small', 'text', { align: 'center' });
+  drawStyled(ctx, s.touch ? 'TAP YOUR NAME. YOUR FRIENDS WILL SEE IT IN THE LOBBY.' : s.pad ? PAD_NAME_HELP : 'TYPE YOUR NAME. YOUR FRIENDS WILL SEE IT IN THE LOBBY.', W / 2, 108, 'small', 'text', { align: 'center' });
   letterBoxes(ctx, s.nameInput, 10, W / 2, 140, s.t, 3);
-  if (s.touch) drawKeys(ctx, s, a);
+  if (keysShown(s)) drawKeys(ctx, s, a);
   else { footer(ctx, s, 'ENTER TO CONTINUE   BACKSPACE TO FIX   ESC BACK'); hit(a, W / 2 - 160, 140, 320, 40, { a: 'ok' }); }
 }
 
 function drawJoin(ctx, s, a) {
   a.lava.draw(ctx, s.t, 2);
   flameText(ctx, 'JOIN ONLINE', W / 2, 40, 6, s.t);
-  drawStyled(ctx, `${s.touch ? 'TAP' : 'TYPE'} THE 4-LETTER ROOM CODE YOUR FRIEND SEES ON THEIR SCREEN`, W / 2, 100, 'small', 'text', { align: 'center' });
+  drawStyled(ctx, `${s.touch ? 'TAP' : s.pad ? 'PICK' : 'TYPE'} THE 4-LETTER ROOM CODE YOUR FRIEND SEES ON THEIR SCREEN`, W / 2, 100, 'small', 'text', { align: 'center' });
   letterBoxes(ctx, s.joinCode, 4, W / 2, 128, s.t, 6);
-  const statusY = s.touch ? LAYOUT.keyboard.statusY : 210; // above the tap keyboard in touch mode
+  const statusY = keysShown(s) ? LAYOUT.keyboard.statusY : 210; // above the tap keyboard in touch mode
   if (s.joinStatus === 'connecting') drawStyled(ctx, `CONNECTING${'.'.repeat(1 + (Math.floor(s.t * 3) % 3))}`, W / 2, statusY, 'body', 'cyan', { align: 'center' });
   if (s.joinError) {
     const lines = wrap(s.joinError, 520, 2);
     lines.forEach((l, i) => drawStyled(ctx, l, W / 2, statusY + i * 16, 'body', 'danger', { align: 'center' }));
   }
-  if (s.touch) drawKeys(ctx, s, a);
+  if (keysShown(s)) drawKeys(ctx, s, a);
   else { footer(ctx, s, 'ENTER TO JOIN   BACKSPACE TO FIX   ESC BACK'); hit(a, W / 2 - 160, 128, 320, 60, { a: 'ok' }); }
 }
 
@@ -378,18 +397,11 @@ function drawLobby(ctx, s, a) {
 }
 
 // ---------- the series, between races ----------
-const SERIES_LABEL = { next: 'NEXT RACE', quit: 'QUIT', done: 'CONTINUE', retry: 'RETRY FINALE' };
+const SERIES_LABEL = { next: 'TO THE SHOP', quit: 'QUIT', done: 'CONTINUE', retry: 'RETRY FINALE' };
 const PLACE = ['1ST', '2ND', '3RD', '4TH'];
 function seriesButtons(ctx, s, a, y) {
   const items = SERIES_ITEMS[s.screen], w = 150, x0 = W / 2 - (items.length * (w + 10) - 10) / 2;
-  items.forEach((item, i) => {
-    const x = x0 + i * (w + 10), on = i === s.seriesIdx, wpn = item === 'forward' || item === 'drop';
-    if (!wpn) { button(ctx, a, s, x, y, w, 28, SERIES_LABEL[item], on, { a: 'select', i }); return; }
-    // a weapon picker, like the ride step's: a tap cycles it, the arrows go either way
-    button(ctx, a, s, x, y, w, 28, `${item === 'forward' ? 'GUN' : 'DROP'} < ${WEAPONS[s.loadout[item]].name} >`, on, { a: 'select', i }, 'small');
-    hit(a, x, y, 24, 28, { a: 'select', i, then: 'left' });
-    hit(a, x + w - 24, y, 24, 28, { a: 'select', i, then: 'right' });
-  });
+  items.forEach((item, i) => button(ctx, a, s, x0 + i * (w + 10), y, w, 28, SERIES_LABEL[item], i === s.seriesIdx, { a: 'select', i }));
 }
 
 // QUIT THE SERIES? over the page; a click anywhere else (or Esc) answers NO.
@@ -398,6 +410,8 @@ function quitAsk(ctx, s, a) {
   const P = LAYOUT.pause;
   ctx.fillStyle = COLOR.pauseVeil; ctx.fillRect(0, 0, W, H);
   hit(a, 0, 0, W, H, { a: 'back' });
+  const bw = styledWidth('QUIT THE SERIES?', 'title') + 32, top = P.menuTitleY - 12; // a panel, so busy screens (the store) don't show through the words
+  box(ctx, (W - bw) / 2, top, bw, P.btnY + 2 * P.btnH + P.btnGap + 12 - top);
   drawStyled(ctx, 'QUIT THE SERIES?', W / 2, P.menuTitleY, 'title', 'gold', { align: 'center' });
   ['YES', 'NO'].forEach((label, i) => button(ctx, a, s, (W - P.btnW) / 2, P.btnY + i * (P.btnH + P.btnGap), P.btnW, P.btnH, label, i === s.quitAsk.idx, { a: 'select', i }));
 }
@@ -418,9 +432,184 @@ function drawStandings(ctx, s, a) {
     drawStyled(ctx, r.out ? `${r.car}   OUT FOR THE FINALE` : r.car, 330, y + 14, 'small', r.out ? 'dim' : 'muted');
     drawStyled(ctx, String(r.points), 610, y, 'body', col, { align: 'right' });
   });
+  if (v.earned) earnings(ctx, v.earned, v.purse);
   if (v.caption) drawStyled(ctx, v.caption, W / 2, 270, 'small', 'gold', { align: 'center' });
   seriesButtons(ctx, s, a, 290);
-  footer(ctx, s, 'UP/DOWN CHOOSE   LEFT/RIGHT CHANGE WEAPON   ENTER PICK   ESC QUIT');
+  footer(ctx, s, 'LEFT/RIGHT CHOOSE   ENTER PICK   ESC QUIT');
+  quitAsk(ctx, s, a);
+}
+
+// Under the race result: place money + the wreck bonus, and the purse it all went into. Money is drawn in the menu
+// font (the small font has no $).
+export const EARN = { x: 30, right: 290, y: 184, rowH: 15 };
+function earnings(ctx, e, purse) {
+  const E = EARN, row = (i, label, amount, col = 'text') => {
+    const y = E.y + 11 + i * E.rowH + (i === 3 ? 4 : 0); // the purse sits under a rule
+    drawStyled(ctx, label, E.x, y, 'body', col);
+    drawStyled(ctx, money(amount), E.right, y, 'body', col, { align: 'right' });
+  };
+  drawStyled(ctx, 'YOU EARNED', E.x, E.y, 'small', 'muted');
+  row(0, `${PLACE[e.place - 1] ?? ''} PLACE`, e.prize);
+  row(1, `${e.wrecks} WRECK${e.wrecks === 1 ? '' : 'S'}`, e.bonus, e.wrecks ? 'text' : 'dim');
+  row(2, 'THIS RACE', e.total, 'text');
+  ctx.fillStyle = COLOR.panelEdge; ctx.fillRect(E.x, E.y + 12 + 3 * E.rowH, E.right - E.x, 1);
+  row(3, 'PURSE', purse, 'gold');
+}
+
+// ---------- THE SLAG SHOP, between series races ----------
+// Left: the upgrade lines, the ammo, the weapon shelf and a line about the selection. Right: the purse, the car's
+// numbers (now, and after the selected buy) and the weapon pickers. Along the bottom: START NEXT RACE, QUIT SERIES.
+export const STORE = {
+  list: { x: 8, y: 40, w: 404, h: 238 }, side: { x: 420, y: 40, w: 212, h: 238 },
+  row: { x: 12, w: 396, h: 18, gap: 19 }, linesY: 54, ammoY: 142, shelfY: 194, infoY: 254,
+  col: { name: 18, pips: 136, price: 192, need: 254, needMoney: 280, sell: 342, sellW: 62 },
+  tile: { w: 130, h: 27, gap: 3, perRow: 3, rows: 2 },
+  side_: { purseY: 52, carY: 86, headY: 100, statY: 110, statH: 10, nowR: 572, nextR: 624, pickY: 204, pickH: 24, pickGap: 26, rivalsY: 262 },
+  buttons: { y: 284, h: 30 }, helpY: 322,
+};
+export const STORE_TEXT = {
+  title: 'THE SLAG SHOP', purse: 'PURSE', upgrades: 'UPGRADES', ammo: 'AMMO: ONE MORE EVERY LAP', shelf: 'WEAPON SHELF',
+  empty: 'NOTHING ON THE SHELF YET', rivals: 'RIVALS ARE UPGRADING TOO', now: 'NOW', next: 'NEXT', need: 'NEED',
+  sell: 'SELL BACK', sellShort: 'SELL', max: 'MAX', owned: 'OWNED', start: 'START NEXT RACE', quit: 'QUIT SERIES', gun: 'GUN', drop: 'DROP',
+  info: {
+    engine: 'TOP SPEED AND ACCELERATION', armor: 'MORE ARMOR: IT TAKES MORE HITS TO WRECK YOU',
+    tires: 'GRIP AND TURNING: LESS SLIDING IN THE CORNERS', nitro: 'LONGER BURNS, AND ONE MORE NITRO AT LEVELS 2 AND 4',
+    'ammo.forward': 'ONE MORE SHOT OF YOUR GUN EVERY LAP', 'ammo.drop': 'ONE MORE DROP EVERY LAP',
+    weapon: 'YOURS FOR THE REST OF THE SERIES. PICK IT AS YOUR', forward: 'YOUR GUN FOR THE NEXT RACE', drop: 'YOUR DROP FOR THE NEXT RACE',
+    start: 'WHAT YOU BOUGHT IS FINAL ONCE YOU LEAVE', quit: 'QUIT THE SERIES: THE MONEY AND UPGRADES GO WITH IT',
+    thisVisit: 'BOUGHT THIS VISIT: LEFT SELLS IT BACK FOR WHAT YOU PAID', earlier: 'BOUGHT ON AN EARLIER VISIT: IT STAYS',
+  },
+  help: { buy: 'ENTER BUY', sell: 'ENTER BUY   LEFT SELL BACK', forward: 'LEFT/RIGHT CHANGE GUN', drop: 'LEFT/RIGHT CHANGE DROP', start: 'ENTER TO RACE', quit: 'ENTER TO QUIT' },
+  footer: 'UP/DOWN CHOOSE   ENTER BUY   LEFT SELL BACK   ESC QUIT',
+};
+const T = STORE_TEXT;
+export const itemName = (st, id) => (LINES.includes(id) ? ECONOMY.lines[id].name : id.startsWith('ammo.') ? ECONOMY.ammo[id.slice(5)].name : st.registry[id.slice(7)]?.name ?? id);
+const weaponName = (st, k) => st.registry[k]?.name ?? WEAPONS[k]?.name ?? k.toUpperCase();
+// A name cut to fit its box (registry names are not ours to keep short).
+export const fitText = (str, w, style) => { let t = String(str); while (t.length > 1 && styledWidth(t, style) > w) t = t.slice(0, -1); return t; };
+
+function pips(ctx, x, y, have, n, fresh) { // owned levels filled; the ones bought on this visit in amber
+  for (let p = 0; p < n; p++) {
+    ctx.fillStyle = p < have ? (p >= have - fresh ? COLOR.amber : COLOR.gold) : COLOR.barBack;
+    ctx.fillRect(x + p * 12, y, 9, 7);
+    if (p >= have) { ctx.fillStyle = COLOR.panelEdge; ctx.fillRect(x + p * 12, y, 9, 1); ctx.fillRect(x + p * 12, y + 6, 9, 1); }
+  }
+}
+
+function sellButton(ctx, a, x, y, w, h, label, i) {
+  box(ctx, x, y, w, h, COLOR.emberDeep, COLOR.amber);
+  drawStyled(ctx, label, x + w / 2, y + ((h - 7) >> 1), 'small', 'amber', { align: 'center' });
+  hit(a, x, y, w, h, { a: 'select', i, then: 'left' });
+}
+
+// One buyable row: name, pips, the next price (or MAX / OWNED), the shortfall when it is too dear, SELL BACK.
+function storeRow(ctx, s, a, id, i, y) {
+  const st = s.store, g = st.garage, R = STORE.row, C = STORE.col, on = storeRows(s)[st.idx] === id;
+  const price = priceOf(g, id, st.registry), broke = price !== null && price > g.purse, line = LINES.includes(id);
+  if (on) { ctx.fillStyle = blink(s.t, 3) ? COLOR.rowHi : COLOR.rowHiDim; ctx.fillRect(R.x, y, R.w, R.h); }
+  hit(a, R.x, y, R.w, R.h, { a: 'select', i });
+  drawStyled(ctx, itemName(st, id), C.name, y + 4, 'body', broke ? 'dim' : on ? 'gold' : 'text');
+  const fresh = g.visit?.filter(v => v.id === id).length ?? 0;
+  if (line) pips(ctx, C.pips, y + 5, g.levels[id], MAX_LEVEL, fresh);
+  else pips(ctx, C.pips, y + 5, g.ammo[id.slice(5)] ? 1 : 0, 1, fresh);
+  if (price === null) drawStyled(ctx, line ? T.max : T.owned, C.price, y + 4, 'body', 'ok');
+  else drawStyled(ctx, money(price), C.price, y + 4, 'body', broke ? 'dim' : on ? 'gold' : 'text');
+  if (broke) { drawStyled(ctx, T.need, C.need, y + 6, 'small', 'danger'); drawStyled(ctx, money(price - g.purse), C.needMoney, y + 4, 'body', 'danger'); }
+  if (canSellBack(g, id)) sellButton(ctx, a, C.sell, y + 2, C.sellW, 14, T.sell, i);
+}
+
+// The shelf: every store weapon as a tile: its icon (as big as the ride step's), name, slot, and price or OWNED.
+function shelfTile(ctx, s, a, id, i, x, y) {
+  const st = s.store, g = st.garage, K = STORE.tile, on = storeRows(s)[st.idx] === id, key = id.slice(7);
+  const price = priceOf(g, id, st.registry), broke = price !== null && price > g.purse;
+  box(ctx, x, y, K.w, K.h, on ? (blink(s.t, 3) ? COLOR.rowHi : COLOR.rowHiDim) : COLOR.panelSoft, on ? COLOR.gold : COLOR.panelEdge);
+  hit(a, x, y, K.w, K.h, { a: 'select', i });
+  drawIcon(ctx, key, x + 4, y + 4, 2);
+  const slot = st.registry[key]?.slot === 'drop' ? T.drop : T.gun, slotW = styledWidth(slot, 'small');
+  drawStyled(ctx, slot, x + K.w - 4, y + 4, 'small', 'muted', { align: 'right' });
+  drawStyled(ctx, fitText(weaponName(st, key), K.w - 34 - slotW, 'small'), x + 26, y + 4, 'small', broke ? 'dim' : on ? 'gold' : 'text');
+  if (price === null) drawStyled(ctx, T.owned, x + 26, y + 16, 'small', 'ok');
+  else drawStyled(ctx, money(price), x + 26, y + 14, 'body', broke ? 'danger' : 'text');
+  if (canSellBack(g, id)) sellButton(ctx, a, x + K.w - 36, y + 14, 33, 11, T.sellShort, i);
+}
+// The page of the shelf on show: the one holding the selection, so a long shelf never hides what is selected.
+export function shelfPage(s) {
+  const shelf = storeRows(s).filter(id => id.startsWith('weapon.')), K = STORE.tile, per = K.perRow * K.rows;
+  const at = shelf.indexOf(storeRows(s)[s.store.idx]), page = at < 0 ? 0 : Math.floor(at / per);
+  return { tiles: shelf.slice(page * per, page * per + per), more: shelf.length > per, page, pages: Math.ceil(shelf.length / per) };
+}
+
+// A weapon picker, like the ride step's: a tap cycles it, the arrows go either way.
+function storePicker(ctx, s, a, slot, i, y) {
+  const st = s.store, S = STORE.side, P = STORE.side_, on = storeRows(s)[st.idx] === slot, w = s.loadout[slot];
+  box(ctx, S.x + 4, y, S.w - 8, P.pickH, on ? (blink(s.t, 3) ? COLOR.rowHi : COLOR.rowHiDim) : COLOR.panelSoft, on ? COLOR.gold : COLOR.panelEdge);
+  hit(a, S.x + 4, y, S.w - 8, P.pickH, { a: 'select', i });
+  drawStyled(ctx, slot === 'forward' ? T.gun : T.drop, 428, y + 9, 'small', 'muted');
+  drawStyled(ctx, '<', 456, y + 7, 'body', on ? 'accent' : 'dim');
+  drawIcon(ctx, w, 467, y + 3, 2); // the ride step's icon size, as on the shelf
+  drawStyled(ctx, fitText(weaponName(st, w), 124, 'body'), 489, y + 7, 'body', on ? 'gold' : 'text');
+  drawStyled(ctx, '>', 618, y + 7, 'body', on ? 'accent' : 'dim');
+  hit(a, 450, y, 18, P.pickH, { a: 'select', i, then: 'left' });
+  hit(a, 610, y, 20, P.pickH, { a: 'select', i, then: 'right' });
+}
+
+// Two short lines about the selection: what it does, and whether it can still be sold back.
+export function storeInfo(s) {
+  const st = s.store, g = st.garage, id = storeRows(s)[st.idx];
+  if (id.startsWith('weapon.')) {
+    const k = id.slice(7), what = WEAPON_INFO[k];
+    return [what ? `${weaponName(st, k)}: ${what}` : weaponName(st, k), canSellBack(g, id) ? T.info.thisVisit : `${T.info.weapon} ${st.registry[k]?.slot === 'drop' ? 'DROP' : 'GUN'}`];
+  }
+  if (id === 'forward' || id === 'drop') return [T.info[id], WEAPON_INFO[s.loadout[id]] ?? ''];
+  if (id === 'start' || id === 'quit') return [T.info[id], ''];
+  const owned = LINES.includes(id) ? g.levels[id] > 0 : g.ammo[id.slice(5)];
+  return [T.info[id], canSellBack(g, id) ? T.info.thisVisit : owned ? T.info.earlier : ''];
+}
+
+function drawStore(ctx, s, a) {
+  a.lava.draw(ctx, s.t, 2);
+  const st = s.store, g = st.garage, L = STORE.list, S = STORE.side, P = STORE.side_, rows = storeRows(s), item = rows[st.idx];
+  if (!s.captionOn) flameText(ctx, T.title, W / 2, 8, 4, s.t);
+
+  // the left: upgrades, ammo, the shelf, and a line about the selection
+  box(ctx, L.x, L.y, L.w, L.h);
+  drawStyled(ctx, T.upgrades, 16, L.y + 4, 'small', 'muted');
+  if (st.nextTrack) drawStyled(ctx, `NEXT: ${st.nextTrack}`, L.x + L.w - 8, L.y + 4, 'small', 'gold', { align: 'right' });
+  LINES.forEach((id, n) => storeRow(ctx, s, a, id, rows.indexOf(id), STORE.linesY + n * STORE.row.gap));
+  drawStyled(ctx, T.ammo, 16, STORE.ammoY - 9, 'small', 'muted');
+  ['ammo.forward', 'ammo.drop'].forEach((id, n) => storeRow(ctx, s, a, id, rows.indexOf(id), STORE.ammoY + n * STORE.row.gap));
+  drawStyled(ctx, T.shelf, 16, STORE.shelfY - 10, 'small', 'muted');
+  const shelf = shelfPage(s), K = STORE.tile;
+  if (!shelf.tiles.length) drawStyled(ctx, T.empty, 16, STORE.shelfY + 4, 'small', 'dim');
+  if (shelf.more) drawStyled(ctx, `${shelf.page + 1}/${shelf.pages}`, L.x + L.w - 8, STORE.shelfY - 10, 'small', 'muted', { align: 'right' }); // more than fits: UP/DOWN pages through
+  shelf.tiles.forEach((id, n) => shelfTile(ctx, s, a, id, rows.indexOf(id), STORE.row.x + (n % K.perRow) * (K.w + K.gap), STORE.shelfY + Math.floor(n / K.perRow) * (K.h + 2)));
+  storeInfo(s).forEach((l, n) => { if (l) drawStyled(ctx, wrap(l, L.w - 16)[0], 16, STORE.infoY + n * 10, 'small', n ? 'salmon' : 'text'); });
+
+  // the right: the purse, the car's numbers now and after the selected buy, the weapons
+  box(ctx, S.x, S.y, S.w, S.h);
+  drawStyled(ctx, T.purse, 428, S.y + 4, 'small', 'muted');
+  drawStyled(ctx, money(st.shown), S.x + S.w - 8, P.purseY, 'display', 'gold', { align: 'right' });
+  drawStyled(ctx, vehicleStats(st.vehicle)?.name ?? '', 428, P.carY, 'body', 'text');
+  drawStyled(ctx, (driverDef(st.driver)?.short ?? '').toUpperCase(), P.nextR, P.carY + 2, 'small', 'muted', { align: 'right' });
+  const lines = statLines(st.vehicle, st.driver, g, item, st.registry);
+  drawStyled(ctx, T.now, P.nowR, P.headY, 'small', 'dim', { align: 'right' });
+  if (lines.some(l => l.next)) drawStyled(ctx, T.next, P.nextR, P.headY, 'small', 'dim', { align: 'right' });
+  lines.forEach((l, n) => {
+    const y = P.statY + n * P.statH;
+    drawStyled(ctx, l.label, 428, y, 'small', l.next ? 'text' : 'muted');
+    drawStyled(ctx, l.now, P.nowR, y, 'small', 'text', { align: 'right' });
+    if (l.next) { drawStyled(ctx, '>', P.nowR + 7, y, 'small', 'accent'); drawStyled(ctx, l.next, P.nextR, y, 'small', 'ok', { align: 'right' }); }
+  });
+  ['forward', 'drop'].forEach((slot, n) => storePicker(ctx, s, a, slot, rows.indexOf(slot), P.pickY + n * P.pickGap));
+  if (st.rivalsUpgrading) drawStyled(ctx, T.rivals, S.x + S.w / 2, P.rivalsY, 'small', 'salmon', { align: 'center' });
+
+  // leave: race on, or quit (with the are-you-sure)
+  const B = STORE.buttons;
+  button(ctx, a, s, L.x, B.y, L.w, B.h, T.start, item === 'start', { a: 'select', i: rows.indexOf('start') }, 'heading');
+  button(ctx, a, s, S.x, B.y, S.w, B.h, T.quit, item === 'quit', { a: 'select', i: rows.indexOf('quit') });
+  const help = ['forward', 'drop', 'start', 'quit'].includes(item) ? T.help[item] : canSellBack(g, item) ? T.help.sell : T.help.buy;
+  if (!s.touch && !s.flash) drawStyled(ctx, hint(s, help), W / 2, STORE.helpY, 'small', 'text', { align: 'center' }); // a toast (NEED $X MORE) sits here
+  footer(ctx, s, T.footer);
   quitAsk(ctx, s, a);
 }
 
@@ -463,6 +652,7 @@ export function drawScreen(ctx, s, assets, dt = 1 / 60) {
   else if (s.screen === 'select') drawSelect(ctx, s, assets, dt);
   else if (s.screen === 'vs' || s.screen === 'race') drawVs(ctx, s, assets);
   else if (s.screen === 'standings') drawStandings(ctx, s, assets);
+  else if (s.screen === 'store') drawStore(ctx, s, assets);
   else if (s.screen === 'champion') drawChampion(ctx, s, assets);
   else if (s.screen === 'beaten') drawBeaten(ctx, s, assets);
   if (s.flash) {

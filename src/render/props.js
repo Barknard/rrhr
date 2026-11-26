@@ -1,10 +1,10 @@
 import { builder } from './voxel/builder.js';
 import { rod, ball } from '../cars/rigs/parts.js';
 
-// Voxel models for the scenery and the things on the track: smokestacks, beacon towers, mystery crates,
-// gravity mines and the flying buzzsaw. Baked with the same HD baker as the vehicles.
-const RUST = 0x8a4a2a, RUST_D = 0x5a2e1a, RUST_L = 0xb06a3a, BLK = 0x16141c, STEEL = 0x7d8494, YEL = 0xf0bd2a, RED = 0xff3030,
-  WOOD = 0xa7790e, WOOD_D = 0x6a4a08, GOLD = 0xffd84a, PURP = 0x6b2bb8, PURP_L = 0xb14dff, CHROME = 0xd2d8e2;
+// Voxel models for the scenery and the crates: smokestacks, beacon towers, mystery crates. Baked with the same HD
+// baker as the vehicles. (A weapon's own models live with its look in src/render/weapons/.)
+const RUST = 0x8a4a2a, RUST_D = 0x5a2e1a, RUST_L = 0xb06a3a, BLK = 0x16141c, STEEL = 0x7d8494, YEL = 0xf0bd2a,
+  WOOD = 0xa7790e, WOOD_D = 0x6a4a08, GOLD = 0xffd84a, CHROME = 0xd2d8e2;
 
 export const STACK_TOP = 74; // px above the ground where the smoke comes out
 export function stackModel() {
@@ -52,26 +52,5 @@ export function crateModel() {
     const z = 9 - r, u = 4 + c;
     m.set(u, 0, z, BLK); m.set(u, 11, z, BLK); m.set(0, u, z, BLK); m.set(11, u, z, BLK);
   }));
-  return m.done();
-}
-
-export function mineModel() {
-  const m = builder(9, 9, 5);
-  ball(m, 4, 4, 1.5, 3.4, 0x2a2830);
-  for (let a = 0; a < 6; a++) rod(m, [4, 4, 2], [4 + Math.cos(a) * 4.2, 4 + Math.sin(a) * 4.2, 2], 0.3, STEEL); // spikes
-  m.set(4, 4, 4, RED, 'emit');
-  m.set(3, 4, 3, PURP_L, 'emit'); m.set(5, 4, 3, PURP, 'emit');
-  return m.done();
-}
-
-// A buzzsaw lying flat as it flies; spinning is done by stepping through the heading frames.
-export function flatSawModel() {
-  const m = builder(13, 13, 2);
-  for (let x = 0; x < 13; x++) for (let y = 0; y < 13; y++) {
-    const d = Math.hypot(x - 6, y - 6), a = (Math.atan2(y - 6, x - 6) / (2 * Math.PI)) * 10;
-    if (d < 1.2) m.box(x, y, 0, x, y, 1, BLK);
-    else if (d < 4.6) m.box(x, y, 0, x, y, 1, d > 3.4 ? CHROME : 0xa8aeb8, 'chrome');
-    else if (d < 6.3 && ((a % 1) + 1) % 1 < 0.55 - (d - 4.6) * 0.25) m.box(x, y, 0, x, y, 1, 0xeef2f8, 'chrome');
-  }
   return m.done();
 }

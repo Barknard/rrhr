@@ -62,6 +62,7 @@ const LEGS = [-13.5, -4.5, 4.5, 13.5].flatMap((ox, i) => [[ox, -1, (i % 2) * 0.5
 
 export const widowmaker = {
   key: 'widowmaker',
+  tilt: { body: 'hull', pz: 4, unsprung: ['legL', 'legR'] }, // body pitch variants (tilt.js)
   stride: (4 * WIDOW_REACH) / VOX,
   sets: { hull: partSet(hull), legL: partSet(v => leg(v, -1), GAIT_PHASES), legR: partSet(v => leg(v, 1), GAIT_PHASES) },
   pose(anim, car, t) {

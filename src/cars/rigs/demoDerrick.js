@@ -1,6 +1,6 @@
 import { builder } from '../../render/voxel/builder.js';
 import { partSet } from './rig.js';
-import { tyre, rod, ball, bodyOffset, fourWheels } from './parts.js';
+import { tyre, rod, ball, bodyOffset, fourWheels, drawHeading } from './parts.js';
 import { VOX } from '../../core/iso.js';
 import { BALL } from '../../combat/abilities.js';
 
@@ -47,13 +47,14 @@ function link() {
 
 export const demoDerrick = {
   key: 'demoDerrick',
+  tilt: { body: 'body', pz: 6, unsprung: ['rear', 'front', 'link'], fixed: ['ball'] }, // body pitch variants (tilt.js)
   sets: { body: partSet(body), ball: partSet(wreckingBall), link: partSet(link), rear: tyre(5.5, 4), front: tyre(4.5, 3) },
   pose(anim, car, t) {
     const b = bodyOffset(anim);
     // where the sim's ball is, in this vehicle's own space (voxels); default: hanging straight behind
     let bx = -BALL.chain * VOX, by = 0;
     if (car.ball && Number.isFinite(car.ball.x)) {
-      const dx = car.ball.x - car.x, dy = car.ball.y - car.y, c = Math.cos(car.heading), s = Math.sin(car.heading);
+      const dx = car.ball.x - car.x, dy = car.ball.y - car.y, h = drawHeading(anim, car), c = Math.cos(h), s = Math.sin(h);
       bx = (dx * c + dy * s) * VOX; by = (-dx * s + dy * c) * VOX;
     }
     const top = [bx, by, 12], tip = [BOOM_TIP[0] + b.ox, BOOM_TIP[1] + b.oy, BOOM_TIP[2] + b.oz];

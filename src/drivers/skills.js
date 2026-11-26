@@ -1,5 +1,6 @@
-import { applyDamage, NITRO_TIME, NITRO_MAX } from '../combat/damage.js';
+import { applyDamage, NITRO_TIME, addNitro } from '../combat/damage.js';
 import { standings } from '../game/race.js';
+import arc from '../combat/weapons/arc.js';
 
 // The drivers' signature skills, as one race system. It only reads race events and car state (plus the
 // onLap/onWreck hooks), so the simulation files stay untouched and everything stays deterministic.
@@ -32,7 +33,7 @@ export const driverSkillSystem = {
       } else if (e.type === 'nitro' && who === 'professor') e.car.boostTimer += NITRO_TIME * CALCULATED;
       else if (e.type === 'respawn' && who === 'juice') e.car.boostTimer = JACKRABBIT;
       else if (e.type === 'fell' && driverOf(e.attacker) === 'count') heal(e.attacker, BLOODSUCKER); // a pit kill counts too
-      else if (e.type === 'zap' && who === 'voltage') for (const t of e.targets) if (alive(t)) applyDamage(race, t, OVERCHARGE, e.car, 'arc');
+      else if (e.type === 'zap' && who === 'voltage') for (const t of e.targets) if (alive(t)) applyDamage(race, t, OVERCHARGE, e.car, arc.key); // Voltage's overcharge: every Arc Coil zap hits harder
     }
     if (race.phase !== 'racing') return;
     const order = standings(race);
@@ -47,7 +48,7 @@ export const driverSkillSystem = {
       if (!alive(car)) { s.lastArmor = car.armor; continue; }
       if (who === 'mama') {
         if (order.indexOf(car) >= Math.ceil(race.cars.length / 2) && !car.finished) { // back half: 3rd or 4th of four
-          if ((s.mama += dt) >= MAMA_EVERY - 1e-9) { s.mama = 0; car.nitro = Math.min(NITRO_MAX, car.nitro + 1); }
+          if ((s.mama += dt) >= MAMA_EVERY - 1e-9) { s.mama = 0; addNitro(car); }
         } else s.mama = 0;
       }
       if (who === 'sprocket') {

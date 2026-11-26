@@ -1,6 +1,7 @@
 import { VIEW_W, VIEW_H } from '../game/camera.js';
 import { standings, graceLeft } from '../game/race.js';
-import { WEAPONS } from '../combat/weapons.js';
+import { buttonOf } from '../combat/weapons.js';
+import { shortName as short } from './weapons/index.js';
 import { driverDef } from '../series/bosses.js';
 import { drawIcon } from '../ui/icons.js';
 import { drawMinimap } from './minimap.js';
@@ -11,14 +12,14 @@ const L = LAYOUT.hud;
 const box = (ctx, x, y, w, h, a = 0.6) => { ctx.fillStyle = tint('black', a); ctx.fillRect(x, y, w, h); };
 const center = (ctx, str, y, color, style = 'small', scale = null) => drawStyled(ctx, str, VIEW_W / 2, y, style, color, { align: 'center', scale });
 const fmt = t => (t == null ? '--' : `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`);
-const SHORT = { arc: 'ARC', saw: 'SAW', harpoon: 'HARPOON', mine: 'MINE', napalm: 'NAPALM' };
-const short = w => SHORT[w] ?? WEAPONS[w].name;
 
-export const bottomBar = (driverName, carName) => `${driverName} IN THE ${carName}   TAB/Q SWAP WEAPONS   R RESTART   ESC MENU`;
+export const bottomBar = (driverName, carName, pad = false) => (pad ? `${driverName} IN THE ${carName}   START TO PAUSE` : `${driverName} IN THE ${carName}   TAB/Q SWAP WEAPONS   R RESTART   ESC MENU`);
+export const PAD_DRIVE_HINT = 'STICK OR D-PAD DRIVE   X FIRE   B DROP   A NITRO'; // (pad layout: gamepad.js)
+export const PAD_RESULTS_HINT = 'A PICK A NEW COMBO   Y RACE AGAIN';
 
 // portrait: optional { canvas } of your driver, shown beside the armor box with the driver's skill.
 export const RESULTS_HINT = 'R RACE AGAIN   ESC PICK A NEW COMBO';
-export const resultsHint = touch => (touch ? 'TAP FOR A NEW COMBO' : RESULTS_HINT);
+export const resultsHint = (touch, pad = false) => (touch ? 'TAP FOR A NEW COMBO' : pad ? PAD_RESULTS_HINT : RESULTS_HINT);
 // A tap or click on a finished race: 'series' moves on to the standings, 'menu' leaves a quick race (like Esc).
 // Nothing until the results have been up a moment, so a tap held over from the race can't skip them.
 export function afterRaceTap({ series, online, phase, finishedFor, minSecs = 1.2 }) {
@@ -26,7 +27,7 @@ export function afterRaceTap({ series, online, phase, finishedFor, minSecs = 1.2
   return series ? 'series' : 'menu';
 }
 // resultsHint: the line under the results (a series says how to get to the standings).
-export function drawHud(ctx, { race, player, banner, t, portrait = null, minimap = null, resultsHint = RESULTS_HINT, panelX = null }) {
+export function drawHud(ctx, { race, player, banner, t, portrait = null, minimap = null, resultsHint = RESULTS_HINT, panelX = null, pad = false }) {
   const order = standings(race);
 
   // standings, top-left
@@ -67,11 +68,12 @@ export function drawHud(ctx, { race, player, banner, t, portrait = null, minimap
   slot(0, 'SPACE', player.loadout.forward, short(player.loadout.forward), player.charges.forward, 'cyan');
   slot(1, 'SHIFT', player.loadout.drop, short(player.loadout.drop), player.charges.drop, 'purple');
   slot(2, 'E', 'nitro', 'NITRO', Math.floor(player.nitro), 'amber');
-  if (player.bonus) { // a crate's bonus shots get used first, so make them impossible to miss
-    const bx = px + pw + 4, by = y0 + 16 + (WEAPONS[player.bonus.weapon].slot === 'forward' ? 0 : 22);
+  if (player.bonus) { // a crate's bonus shots get used first, so make them impossible to miss; beside the button they use
+    const bx = px + pw + 4, by = y0 + 16 + (buttonOf(player.bonus.weapon) === 'forward' ? 0 : 22);
     box(ctx, bx, by - 2, 86, 22, 0.8);
     drawIcon(ctx, player.bonus.weapon, bx + 3, by, 2);
-    drawStyled(ctx, `BONUS x${player.bonus.shots}`, bx + 23, by + 5, 'small', Math.floor(t * 4) % 2 ? 'gold' : 'white');
+    drawStyled(ctx, short(player.bonus.weapon), bx + 23, by + 1, 'small', 'white'); // a crate-only weapon is seen nowhere else
+    drawStyled(ctx, `BONUS x${player.bonus.shots}`, bx + 23, by + 10, 'small', Math.floor(t * 4) % 2 ? 'gold' : 'white');
   }
   const driver = driverDef(player.stats.driver);
   if (driver) {
@@ -91,7 +93,7 @@ export function drawHud(ctx, { race, player, banner, t, portrait = null, minimap
     const n = Math.max(1, Math.ceil(race.countdown)), frac = race.countdown - (n - 1), scale = 8 + Math.round(frac * 8);
     center(ctx, String(n), Math.round(L.countdownY - scale * 2.5), n >= 3 ? 'danger' : n === 2 ? 'orange' : 'gold', 'small', scale);
     box(ctx, L.hint.x, L.hint.y, L.hint.w, L.hint.h, 0.7); // under the loadout banner, clear of the cars on the grid
-    center(ctx, 'ARROWS/WASD DRIVE   SPACE FIRE   SHIFT DROP   E NITRO', L.hint.y + 3, 'text');
+    center(ctx, pad ? PAD_DRIVE_HINT : 'ARROWS/WASD DRIVE   SPACE FIRE   SHIFT DROP   E NITRO', L.hint.y + 3, 'text');
   } else if (race.time < 1) {
     const scale = 16 - Math.round(race.time * 6);
     if (race.time < 0.6 || Math.floor(race.time * 12) % 2) center(ctx, 'GO!', Math.round(L.countdownY - scale * 2.5), 'ok', 'small', scale);
@@ -109,7 +111,7 @@ export function drawHud(ctx, { race, player, banner, t, portrait = null, minimap
   }
 
   box(ctx, L.bottomBar.x, L.bottomBar.y, L.bottomBar.w, L.bottomBar.h, 0.7);
-  center(ctx, bottomBar(player.driverName ?? player.name, player.stats.name), L.bottomBar.y + 1, 'muted');
+  center(ctx, bottomBar(player.driverName ?? player.name, player.stats.name, pad), L.bottomBar.y + 1, 'muted');
 
   if (race.phase === 'finished') drawResults(ctx, race, order, player, resultsHint);
 }

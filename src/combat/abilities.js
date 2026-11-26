@@ -1,6 +1,8 @@
 import { applyDamage } from './damage.js';
 import { gapTo } from '../physics/collide.js';
-import { behindOnRoad } from './weapons.js';
+import { behindOnRoad } from './weapons/common.js';
+import buzzsaw from './weapons/saw.js';
+import { firePatch } from './weapons/napalm.js';
 import { MOLTEN_TRAIL } from '../series/bosses.js';
 
 // Vehicle-specific mechanics (see carStats extras): Last Ride's ram, Demo Derrick's wrecking ball and
@@ -31,7 +33,7 @@ export function ramOnBump(race, a, b, impact) {
       applyDamage(race, victim, impact * ram, hitter, 'ram');
       race.events.push({ type: 'ram', car: hitter, target: victim, impact });
     } else {
-      applyDamage(race, victim, hitter.stats.noseSaw, hitter, 'saw');
+      applyDamage(race, victim, hitter.stats.noseSaw, hitter, buzzsaw.key); // the nose saw hits like the Buzzsaw (its sound, its kill lines)
       race.events.push({ type: 'sawHit', car: hitter, target: victim, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: hitter.z + 4 });
     }
   }
@@ -121,14 +123,14 @@ function stepTrailers(race, car) {
   }
 }
 
-// King Cinder's Slaghog: every few seconds, a weak napalm patch behind it. The first lands once the race is on.
+// King Cinder's Slaghog: every few seconds, a weak napalm patch behind it (the Napalm Slick's own patch). The first lands once the race is on.
 function stepMoltenTrail(race, car, dt) {
   if (race.phase !== 'racing' || car.wrecked || car.fallen || car.flying) return;
   car.moltenT = (car.moltenT ?? MOLTEN_TRAIL.every) - dt;
   if (car.moltenT > 0) return;
   car.moltenT += car.stats.moltenTrail;
   const [x, y] = behindOnRoad(race, car, MOLTEN_TRAIL.back);
-  race.entities.push({ type: 'fire', owner: car, x, y, z: car.z, age: 0, damageMul: MOLTEN_TRAIL.damageMul });
+  race.entities.push({ ...firePatch(car, x, y, car.z), damageMul: MOLTEN_TRAIL.damageMul });
 }
 
 // Called by createRace so trailers and the ball are there (and drawn) from the grid, before GO.

@@ -52,6 +52,7 @@ function trailer(last) {
 
 export const rattler = {
   key: 'rattler',
+  tilt: { body: 'cab', pz: 6, unsprung: ['wheel', 'front'] }, // body pitch variants (tilt.js)
   sets: { cab: partSet(cab), trailer: partSet(v => trailer(v === 1), 2), wheel: tyre(5, 3), front: tyre(4.5, 3) },
   pose(anim, car, t) {
     const b = bodyOffset(anim);

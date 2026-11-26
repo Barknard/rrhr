@@ -128,6 +128,7 @@ function rider(v) {
 
 export const slaghog = {
   key: 'slaghog',
+  tilt: { body: 'body', pz: 7, unsprung: ['wheel'] }, // body pitch variants (tilt.js)
   sets: { body: partSet(body), rider: partSet(rider, LEAN_STEPS), wheel: spinner(lavaWheel, TYRE_PERIOD) },
   pose(anim, car, t) {
     const b = bodyOffset(anim, { travel: 1.3, lean: 1.2 });

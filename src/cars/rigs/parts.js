@@ -101,10 +101,15 @@ export function footPath(p, reach, lift) {
 
 // ---------- pose helpers ----------
 
-// How the sprung body sits this frame: bob, kerb rattle, idle shake, lean out of corners, nose dive.
+// How the sprung body sits this frame: bob, kerb rattle, idle shake, lean out of corners, nose dive, and the jolt
+// away from a hit (anim.jx, jy). The dive's tilt is the baked pitch (tilt.js); this is the slide that goes with it.
+const LEAN_GAIN = 1.4; // lean reads as body roll seen from above: the body slides out over the wheels
 export function bodyOffset(anim, { travel = 1, lean = 1 } = {}) {
-  const idle = Math.abs(anim.vF) < 0.6 ? (Math.floor(anim.t * 22) & 1) * 0.6 : 0;
-  return { ox: Math.round(-anim.pitch * 0.4), oy: anim.lean * VOX * lean, oz: Math.round(anim.bob * travel + idle) };
+  const idle = !anim.hulk && Math.abs(anim.vF) < 0.6 ? (Math.floor(anim.t * 22) & 1) * 0.6 : 0;
+  return {
+    ox: Math.round(-anim.pitch * 0.4 + (anim.jx ?? 0)), oy: anim.lean * VOX * lean * LEAN_GAIN + (anim.jy ?? 0),
+    oz: Math.round(anim.bob * travel + idle),
+  };
 }
 
 export const wheelVariant = (anim, r, t) => spinVariant(anim.roll / r, anim.rate / r, TYRE_PERIOD, t);
@@ -119,5 +124,6 @@ export function fourWheels(anim, t, { rearSet = 'rear', frontSet = 'front', rx, 
   ];
 }
 
-// The world angle from this vehicle to its aim point, relative to its heading (turrets, gunners).
-export const aimOffset = (anim, car) => (Number.isFinite(anim.aim) ? anim.aim - car.heading : 0);
+// The world angle from this vehicle to its aim point, relative to the heading it is drawn at (turrets, gunners).
+export const drawHeading = (anim, car) => (Number.isFinite(anim.drawH) && anim.prevH !== null ? anim.drawH : car.heading);
+export const aimOffset = (anim, car) => (Number.isFinite(anim.aim) ? anim.aim - drawHeading(anim, car) : 0);

@@ -1,5 +1,5 @@
 import { drawSmall, smallWidth } from '../render/smallFont.js';
-// The 3x5 pixel font from render/font.js plus the symbols the menus need (& + % " < > ( ) # = *).
+// The 3x5 pixel font from render/font.js plus the symbols the menus need (& + % " < > ( ) # = * $).
 // TODO(integration): fold the extra glyphs into render/font.js and drop this copy.
 const GLYPHS = {
   A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111',
@@ -13,8 +13,9 @@ const GLYPHS = {
   ',': '000000000010100', '/': '001001010100100', '-': '000000111000000', ':': '000010000010000', ' ': '000000000000000',
   '&': '010101010101011', '+': '000010111010000', '%': '101001010100101', '"': '101101000000000', '<': '001010100010001',
   '>': '100010001010100', '(': '010100100100010', ')': '010001001001010', '#': '101111101111101', '=': '000111000111000',
-  '*': '000101010101000',
+  '*': '000101010101000', $: '011110010011110',
 };
+export const hasGlyph = ch => Object.hasOwn(GLYPHS, String(ch).toUpperCase());
 
 export const textWidth = (str, scale = 1) => (scale === 1 ? smallWidth(str) : Math.max(0, String(str).length * 4 - 1) * scale);
 

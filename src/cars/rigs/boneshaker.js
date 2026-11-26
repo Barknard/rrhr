@@ -49,6 +49,7 @@ function body() {
 
 export const boneshaker = {
   key: 'boneshaker',
+  tilt: { body: 'body', pz: 2, unsprung: ['wheel'] }, // body pitch variants (tilt.js)
   sets: { body: partSet(body), wheel: tyre(7, 5, { rim: 0xb48bff, spoke: 0x8a5ad8 }) },
   pose(anim, car, t) {
     const b = bodyOffset(anim, { travel: 1.6, lean: 1.6 });

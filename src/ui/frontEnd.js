@@ -1,11 +1,12 @@
-import { createScreens, input, tick, typeChar, backspace, pointer, enterSeriesScreen, DEFAULT_SETTINGS } from './screens.js';
+import { createScreens, input, tick, typeChar, backspace, pointer, enterSeriesScreen, enterStore, padInput, DEFAULT_SETTINGS } from './screens.js';
 import { createHitRegions, toCanvas } from './hitRegions.js';
 import { createTransitioner, transitionFor } from './transitions.js';
 import { loadUnlocks } from '../series/series.js';
 import { drawScreen, drawCaption } from './drawScreens.js';
 import { loadIntroSettings, createIntroPlayer, shouldPlay, markPlayed, createGateVideo } from './introVideo.js';
 import { createLavaBackdrop } from './lavaBackdrop.js';
-import { createShowcase, portraitCanvas } from './showcase.js';
+import { createShowcase, portraitCanvas, toCanvas as pixelCanvas } from './showcase.js';
+import { createSpriteStage } from './sprites/stage.js';
 import { createAnnouncer } from '../audio/announcer.js';
 import { busVolumes } from '../audio/soundMap.js';
 import { LAYOUT, TIMING } from './theme.js';
@@ -38,7 +39,9 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
   audio?.preload(UI_SFX);
   audio?.setVolumes(busVolumes(s.settings));
   const hits = createHitRegions(), tr = createTransitioner();
-  const assets = { lava: createLavaBackdrop(), showcase: createShowcase(), portrait: portraitCanvas, hits };
+  const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); // reduced motion: the characters hold still
+  const sprite = createSpriteStage({ makeCanvas: pixelCanvas, reducedMotion: () => !!still?.matches });
+  const assets = { lava: createLavaBackdrop(), showcase: createShowcase(), portrait: portraitCanvas, sprite, hits };
   // The outgoing frame for a transition: copied off the canvas before the new screen draws over it.
   const snap = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
   const snapCtx = snap.getContext('2d');
@@ -59,23 +62,26 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
   let caption = null, captionT = 0, pending = null;
 
   // Show a line long enough to read it; the announcer won't cut in with something less important meanwhile.
+  // -> the seconds the caption stays up (0 with captions off).
   function show(text) {
-    if (!text) return;
+    if (!text) return 0;
     const secs = text.split(/\s+/).length / TIMING.readWordsPerSec + TIMING.readPadSecs;
     announcer.speaking(secs);
-    if (!s.settings.captions) return;
+    if (!s.settings.captions) return 0;
     caption = text; captionT = secs;
+    return secs;
   }
 
   // Mel's voice for announcer utterances, one after another; a newer line cuts the rest. Lines without clips are quiet.
   // While a line plays the announcer counts as busy (speaking), so only a bigger moment cuts him off. Resolves when
   // he's done (at once with the voice off).
   let voiceTurn = 0;
-  function speak(...utterances) {
+  function speak(...utterances) { return voiceOut(utterances); }
+  function voiceOut(utterances, started = null) { // started(secs): a line began playing and runs this long
     const mine = ++voiceTurn;
     if (!voice || !s.settings.voice) return Promise.resolve();
-    const busy = secs => announcer.speaking(secs);
-    return utterances.filter(Boolean).reduce((p, u) => p.then(() => (mine === voiceTurn ? voice.speak(u, { onStart: busy }) : null)), Promise.resolve());
+    return utterances.filter(Boolean).reduce((p, u) => p.then(() => (mine === voiceTurn
+      ? voice.speak(u, { onStart: secs => { announcer.speaking(secs); started?.(secs); } }) : null)), Promise.resolve());
   }
 
   function handle(out) {
@@ -145,7 +151,7 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
   }
 
   return {
-    state: s, announcer, overlay,
+    state: s, announcer, overlay, sprite, // sprite: the choosing screen's characters (stats(key) for the debug handle)
     frame(dt) {
       if (s.screen === 'gate') refreshIntro();
       s.introEnded = !!assets.introPlayer?.ended;
@@ -159,7 +165,7 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
       hits.clear();
       drawScreen(ctx, s, assets, dt);
       // full-screen pages keep their buttons at the bottom, so captions take the title's place at the top
-      overlay(dt, ['select', 'standings'].includes(s.screen) ? { top: LAYOUT.caption.comboTop } : undefined);
+      overlay(dt, ['select', 'standings', 'store'].includes(s.screen) ? { top: LAYOUT.caption.comboTop } : undefined);
       drawTransition(dt);
       const start = pending; pending = null;
       return { start, actions: actions.splice(0) };
@@ -170,11 +176,25 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
     drawTransition,
     get locked() { return tr.locked; },
     setTouch(on) { s.touch = !!on; },
+    setPad(on) { s.pad = !!on; }, // the last thing used was a controller: hints say A / B / D-PAD
+    // A controller button (a, b, start, y, up/down/left/right) from main.js, which does its own first-repeat for the directions.
+    padPress(button) {
+      if (s.screen === 'race' || tr.locked) return; // (a transition holding input swallows it, like a key)
+      handle(padInput(s, button));
+    },
     showSeries(screen, view) { enterSeriesScreen(s, screen, view); },
+    showStore(view) { handle(enterStore(s, view)); }, // the series flow says the store is next (Mel says hello)
     // Show an in-race announcer line (from announcer.hear) the same way the menus do.
     caption: show,
     // ...and voice it (an utterance from announcer.say / hear), when ANNOUNCER VOICE is on.
     speak,
+    // The race intro: speak one line and call onStart() once Mel is really talking (never, with no voice to play).
+    // His caption stays up until he is done, however long the recording runs.
+    talk(u, onStart) {
+      return voiceOut([u], secs => { if (caption === u?.text) captionT = Math.max(captionT, secs + TIMING.readPadSecs); onStart?.(secs); });
+    },
+    // Cut Mel off mid-line (the intro skipped): the voice and its caption go.
+    hush() { voiceTurn++; voice?.stop(); captionT = 0; },
     // The game owns the keyboard during a race, however the race was started.
     suspend() { s.screen = 'race'; shown = 'race'; },
     toSelect() { s.screen = 'select'; s.select.step = 'driver'; },

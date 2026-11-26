@@ -51,6 +51,7 @@ function body() {
 
 export const grinder = {
   key: 'grinder',
+  tilt: { body: 'body', pz: 6, unsprung: ['rear', 'front'] }, // body pitch variants (tilt.js)
   sets: { body: partSet(body), rear: tyre(5.5, 4), front: tyre(4, 3), saw: saw(4.2) },
   pose(anim, car, t) {
     const b = bodyOffset(anim);

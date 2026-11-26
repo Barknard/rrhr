@@ -47,6 +47,7 @@ function skirt(v) {
 
 export const skimmer = {
   key: 'skimmer',
+  tilt: { body: 'hull', pz: 3, unsprung: ['skirt'] }, // body pitch variants (tilt.js)
   sets: { hull: partSet(hull), skirt: partSet(skirt, 4), fan: fan(7, 4, { cage: 0x3a3f4a, depth: 2 }) },
   pose(anim, car, t) {
     const b = bodyOffset(anim, { travel: 0.6, lean: 1.4 });

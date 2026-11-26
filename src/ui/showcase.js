@@ -6,7 +6,7 @@ import { bakePortrait } from './portraits.js';
 
 // Browser-side art for the menus: vehicles on a turntable (from the HD rigs) and driver portraits, as canvases.
 // A vehicle whose rig hasn't been built yet returns null and the screen shows a placeholder.
-const toCanvas = (px, w, h) => {
+export const toCanvas = (px, w, h) => {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d'), img = g.createImageData(w, h);

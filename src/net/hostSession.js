@@ -3,24 +3,27 @@ import { cpuInput } from '../ai/cpuDriver.js';
 import { CAR_STATS, CAR_KEYS } from '../cars/carStats.js';
 import { DRIVERS, DRIVER_KEYS } from '../drivers/drivers.js';
 import { createInputReceiver, NET_VERSION } from './protocol.js';
-import { snapshot } from './snapshot.js';
+import { snapshot, withScars } from './snapshot.js';
+import { loadoutChoices, DEFAULT_LOADOUT } from '../combat/weapons.js';
 
 // The host runs the real race. It keeps the lobby (up to 4 seats, the host in seat 0), turns each guest's
 // input packets into car inputs, fills empty or unready seats with CPU drivers, and every SNAPSHOT_EVERY steps
 // sends each guest the race, the events since the last snapshot, the announcer's captions, and how far it got
 // through that guest's inputs (ack, for the guest's prediction).
 //
-// Messages from guests: hello {playerId, name, v} | pick {driver, vehicle, loadout} | ready {ready} | input {seq, ...}
+// Messages from guests: hello {playerId, name, v} | pick {driver, vehicle, loadout} | ready {ready} | input {seq, sc, ...}
 //                       | leave-race (they quit to the lobby mid-race)
 // Messages to guests:   welcome {seat} | full | busy | version | lobby {seats} | start {seat, entrants, laps, seed}
 //                       | snap {snap, ack, captions} | back (the host went back to the lobby; the race is over)
+// Craters: each seat's scarsSent is how many the host has sent it; a guest's input says how many it has (sc), and
+// a lower count (a lost message) winds that back so the rest are sent again (the guest skips any it has).
 export const SNAPSHOT_EVERY = 3;
 export const GUEST_SILENCE = 2; // s without an input packet mid-race before a CPU takes a guest's car
 export const SEATS = 4;
-const FORWARD = ['arc', 'saw', 'harpoon'], DROP = ['mine', 'napalm'];
+const FORWARD = loadoutChoices('forward'), DROP = loadoutChoices('drop'); // online: every start and store weapon is free
 
 export function createHostSession({ transport, track, rng = Math.random, laps = 4, me = { playerId: 'host', name: 'HOST' } }) {
-  const seats = [{ playerId: me.playerId, name: me.name, local: true, connected: true, ready: true, driver: 'vinnie', vehicle: 'grinder', loadout: { forward: 'arc', drop: 'mine' } }];
+  const seats = [{ playerId: me.playerId, name: me.name, local: true, connected: true, ready: true, driver: 'vinnie', vehicle: 'grinder', loadout: { ...DEFAULT_LOADOUT } }];
   let race = null, steps = 0, captions = [];
   const pending = [], sent = new WeakSet();
 
@@ -37,19 +40,20 @@ export function createHostSession({ transport, track, rng = Math.random, laps = 
         if (race) { peer.send({ t: 'busy' }); return; }
         if (seats.length >= SEATS) { peer.send({ t: 'full' }); return; }
         const name = String(msg.name ?? 'PLAYER').toUpperCase().slice(0, 12);
-        seats.push({ playerId: String(msg.playerId ?? peer.id).slice(0, 40), name, peer, connected: true, ready: false, driver: null, vehicle: null, loadout: { forward: 'arc', drop: 'mine' } });
+        seats.push({ playerId: String(msg.playerId ?? peer.id).slice(0, 40), name, peer, connected: true, ready: false, driver: null, vehicle: null, loadout: { ...DEFAULT_LOADOUT } });
         peer.send({ t: 'welcome', seat: seats.length - 1 });
         sendLobby();
       } else if (!seat) {
         // nothing: a stranger who never said hello
       } else if (msg.t === 'pick' && !race && DRIVER_KEYS.includes(msg.driver) && CAR_KEYS.includes(msg.vehicle)) { // own roster keys only: no 'constructor' or '__proto__'
-        Object.assign(seat, { driver: msg.driver, vehicle: msg.vehicle, loadout: { forward: FORWARD.includes(msg.loadout?.forward) ? msg.loadout.forward : 'arc', drop: DROP.includes(msg.loadout?.drop) ? msg.loadout.drop : 'mine' } });
+        Object.assign(seat, { driver: msg.driver, vehicle: msg.vehicle, loadout: { forward: FORWARD.includes(msg.loadout?.forward) ? msg.loadout.forward : DEFAULT_LOADOUT.forward, drop: DROP.includes(msg.loadout?.drop) ? msg.loadout.drop : DEFAULT_LOADOUT.drop } });
         sendLobby();
       } else if (msg.t === 'ready' && !race) {
         seat.ready = !!msg.ready && !!seat.driver;
         sendLobby();
       } else if (msg.t === 'input' && seat.receiver) {
         if (seat.receiver.accept(msg)) seat.silent = 0;
+        if (Number.isInteger(msg.sc) && msg.sc >= 0 && msg.sc < seat.scarsSent) seat.scarsSent = msg.sc;
       } else if (msg.t === 'leave-race' && seat.car) {
         seat.receiver = null; // a CPU finishes their race, and nobody waits on them
         seat.car.human = false;
@@ -69,7 +73,7 @@ export function createHostSession({ transport, track, rng = Math.random, laps = 
     const vehicles = CAR_KEYS.filter(k => !taken.vehicles.has(k)), drivers = DRIVER_KEYS.filter(k => !taken.drivers.has(k));
     const vehicle = vehicles[Math.floor(rng() * vehicles.length)], driver = drivers[Math.floor(rng() * drivers.length)];
     taken.vehicles.add(vehicle); taken.drivers.add(driver);
-    return { key: vehicle, driver, human: false, loadout: { forward: FORWARD[Math.floor(rng() * 3)], drop: DROP[Math.floor(rng() * 2)] } };
+    return { key: vehicle, driver, human: false, loadout: { forward: FORWARD[Math.floor(rng() * FORWARD.length)], drop: DROP[Math.floor(rng() * DROP.length)] } };
   }
 
   return {
@@ -89,6 +93,7 @@ export function createHostSession({ transport, track, rng = Math.random, laps = 
       race = createRace({ track, entrants, laps, seed });
       pending.length = 0; captions = []; // nothing from an earlier race carries over
       racers.forEach((s, i) => { s.car = race.cars[i]; if (!s.local) { s.receiver = createInputReceiver(); s.silent = 0; } });
+      for (const s of seats) s.scarsSent = 0;
       for (const s of seats) {
         if (!s.peer || !s.connected) continue;
         s.peer.send({ t: 'start', seat: racers.indexOf(s), entrants, laps, seed }); // seat -1: watching, CPU drives your pick
@@ -114,7 +119,11 @@ export function createHostSession({ transport, track, rng = Math.random, laps = 
       for (const e of race.events) if (!sent.has(e)) { sent.add(e); pending.push(e); }
       if (++steps % SNAPSHOT_EVERY === 0) {
         const snap = snapshot(race, pending.splice(0));
-        for (const s of seats) if (s.peer && s.connected) s.peer.send({ t: 'snap', snap, ack: s.receiver?.lastSeq ?? 0, captions });
+        for (const s of seats) {
+          if (!s.peer || !s.connected) continue;
+          s.peer.send({ t: 'snap', snap: withScars(snap, race, s.scarsSent ?? 0), ack: s.receiver?.lastSeq ?? 0, captions });
+          s.scarsSent = race.scars?.craters.length ?? 0;
+        }
         captions = [];
       }
     },

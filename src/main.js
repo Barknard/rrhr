@@ -7,25 +7,28 @@ import { stickDrive } from './game/stick.js';
 import { softLayout, createTouchControls, isPortrait, createFullscreenAsker, padClearX } from './game/touch.js';
 import { RIGS } from './cars/rigs/index.js';
 import { bakeRig } from './cars/rigs/rig.js';
-import { createAnim, stepAnim } from './cars/anim.js';
+import { createAnim, stepAnim, feedAnim } from './cars/anim.js';
 import { bakeWorld, KIND } from './render/world/bakeWorld.js';
 import { createWorldCache, workerBake } from './game/worlds.js';
-import { resetStamps } from './render/world/composite.js';
+import { warmScars } from './render/world/scars.js';
 import { drawScene, bakeSceneSprites, STACK_TOP } from './render/scene.js';
 import { createVehicleDrawer } from './render/vehicleDraw.js';
-import { createFx, absorbEvents, emitVehicle, emitAmbient, stepFx } from './render/fx/fx.js';
+import { createFx, absorbEvents, emitVehicle, emitEntities, emitCarFx, emitAmbient, stepFx } from './render/fx/fx.js';
 import { drawHud, resultsHint as quickHint, afterRaceTap } from './render/hud.js';
 import { COLOR, TIMING, LAYOUT, tint, drawStyled, styledWidth } from './ui/theme.js';
 import { createCamera, scaleForWindow, introFocus, VIEW_W, VIEW_H } from './game/camera.js';
+import { createIntroHold, hearIntro, stepIntroHold, skipIntro, holding } from './game/introHold.js';
 import { gridToScreen } from './core/iso.js';
 import { createInput } from './game/input.js';
+import { createPads, padState, padDrives, routePresses, padOverride } from './game/gamepad.js';
 import { debugEnabled, fastFactor } from './game/debug.js';
 import { createPauseMenu, pauseTitle, pauseInput, pauseRects, PAUSE_LABEL } from './game/pauseMenu.js';
 import { createHitRegions, toCanvas } from './ui/hitRegions.js';
 import { createRace, stepRace, COUNTDOWN, standings } from './game/race.js';
 import { layoutTags, drawTags } from './render/nameTags.js';
 import { cpuInput } from './ai/cpuDriver.js';
-import { WEAPONS } from './combat/weapons.js';
+import { WEAPONS, loadoutChoices } from './combat/weapons.js';
+import { bonusBanner, eventBanner } from './render/weapons/index.js';
 import { createFrontEnd } from './ui/frontEnd.js';
 import { createAudio } from './audio/audioPlayer.js';
 import { createVoice } from './audio/voice.js';
@@ -33,12 +36,14 @@ import { soundsForEvents, engineFor, engineMix, musicFor, RACE_SFX } from './aud
 import { portraitCanvas, createShowcase } from './ui/showcase.js';
 import { createMinimap } from './render/minimap.js';
 import { createOnline, playerIdFrom } from './net/online.js';
-import { enterLobby, setLobbySeats, setJoinError, enterVs } from './ui/screens.js';
+import { enterLobby, setLobbySeats, setJoinError, enterVs, weaponChoices } from './ui/screens.js';
 
 const STEP = 1 / 60;
 const LAPS = 4;
-const FORWARD = Object.keys(WEAPONS).filter(k => WEAPONS[k].slot === 'forward');
-const DROP = Object.keys(WEAPONS).filter(k => WEAPONS[k].slot === 'drop');
+// The CPUs' loadouts: any start or store weapon, in a series too (rivals are not shopping for guns: they upgrade on
+// their schedule, and a random gun each race is what they had before the store).
+const FORWARD = loadoutChoices('forward'), DROP = loadoutChoices('drop');
+const choices = slot => weaponChoices(fe.state, slot); // Tab/Q: the same list the pickers offer (a series: what you bought)
 
 const screen = document.getElementById('screen');
 screen.width = VIEW_W; screen.height = VIEW_H;
@@ -89,7 +94,7 @@ for (const k of ['pointerdown', 'keydown', 'touchend']) addEventListener(k, () =
 let hushed = false; // the race is paused: everything waits
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.suspend(); else if (!hushed) audio.resume(); });
 let throttleNow = 0; // the player's throttle this step, for the engine's note
-let introHold = null; const INTRO_HOLD_MAX = 12; // the race waits (frozen before its countdown) while Mel reads the intro
+let introHold = null; // offline, the race waits before its countdown while Mel reads the intro and the camera tours the course
 const fe = createFrontEnd(screen, { onLeave: () => { location.href = 'about:blank'; }, audio, voice });
 fe.setTouch(touchMode);
 const FAST = fastFactor(location.hostname, location.search); // debug only: run races 4x for play-testing a series
@@ -149,8 +154,8 @@ async function newRace(next = combos, key = raceKey ?? QUICK_TRACK) {
   combos = next; raceKey = key;
   const me = Math.max(0, combos.findIndex(c => c.human));
   if (combos[me].loadout) loadout = { ...combos[me].loadout }; // the weapons picked on the ride screen
-  const entrants = combos.map(({ driver, vehicle }, i) => ({
-    key: vehicle, driver, name: driverDef(driver).short.toUpperCase(), human: i === me, color: vehicleStats(vehicle).color,
+  const entrants = combos.map(({ driver, vehicle, upgrades }, i) => ({ // upgrades: a series car's store levels
+    key: vehicle, driver, upgrades, name: driverDef(driver).short.toUpperCase(), human: i === me, color: vehicleStats(vehicle).color,
     loadout: i !== me ? { forward: pick(FORWARD), drop: pick(DROP) } : { ...loadout },
   }));
   const trk = key === QUICK_TRACK ? slagPit : buildTrack(TRACKS[key]);
@@ -165,7 +170,7 @@ async function startScene(raceObj, mySeat, key = QUICK_TRACK, trk = key === QUIC
   track = trk;
   minimap = createMinimap(track, { w: 120, h: 76 });
   await ensureWorld(key);
-  resetStamps(world);
+  warmScars(world, track); // a clean track for this race, and the mark writers compiled before the first blast
   const keys = raceObj.cars.map(c => c.key);
   if (keys.some(k => !RIGS[k].baked)) { loading(`LOADING ${keys.map(k => vehicleStats(k).name).join(' - ')}`); await nextFrame(); }
   for (const k of keys) RIGS[k].baked = bakeRig(RIGS[k]);
@@ -180,12 +185,12 @@ async function startScene(raceObj, mySeat, key = QUICK_TRACK, trk = key === QUIC
   if (net?.role !== 'guest') { // guests get the host's lines; with King Cinder on the grid, Mel announces him instead
     const boss = race.cars.some(c => c.stats.driver === 'kingCinder');
     const intro = fe.announcer.say(boss ? 'boss_enter' : 'intro', { track: track.def.name, last: race.cars[race.cars.length - 1].name });
-    if (intro) { fe.caption(intro.text); if (net) net.session.caption(intro.text); }
-    // Offline, the countdown waits for Mel to finish the intro (12 s at most; at once with the voice off or no clips).
-    if (intro && !net) {
-      const hold = introHold = {};
-      Promise.race([fe.speak(intro), new Promise(r => setTimeout(r, INTRO_HOLD_MAX * 1000))]).then(() => { if (introHold === hold) introHold = null; });
-    } else if (intro) fe.speak(intro);
+    let readSecs = 0;
+    if (intro) { readSecs = fe.caption(intro.text); if (net) net.session.caption(intro.text); }
+    // Offline, the countdown waits for Mel to finish the intro while the camera tours the course (game/introHold.js);
+    // with no voice to wait for it starts at once, or once his caption has been read.
+    if (intro && !net) hearIntro(introHold = createIntroHold({ track, car: player, readSecs }), onStart => fe.talk(intro, onStart));
+    else if (intro) fe.speak(intro);
   }
   audio.preload([...RACE_SFX, engineFor(player.key)]);
   finishedFor = 0;
@@ -193,8 +198,12 @@ async function startScene(raceObj, mySeat, key = QUICK_TRACK, trk = key === QUIC
   mode = 'race';
 }
 
+// Enter, Space, a click or a tap during the intro tour: Mel stops and the countdown starts.
+function skipTour() { if (skipIntro(introHold)) fe.hush(); }
+
 function toMenu() {
   pm = null;
+  if (holding(introHold)) fe.hush(); // quit mid-intro: Mel doesn't follow you to the menu
   fe.announcer.save();
   race = null;
   mode = 'menu';
@@ -264,17 +273,39 @@ const input = createInput(window, code => {
   if (mode !== 'race') return;
   if (paused) { if (!upright()) { paused = false; input.read(); } return; } // any key resumes, and doesn't also fire
   if (pm) { if (PM_KEYS[code]) pauseAction(PM_KEYS[code]); return; }
+  if (introHold && SKIP_KEYS.has(code) && code !== 'Escape') { skipTour(); return; } // (Esc pauses, as in the countdown)
   if (series && race?.phase === 'finished') { if (SKIP_KEYS.has(code)) seriesAfterRace(); return; }
   if (code === 'Escape') { if (race?.phase === 'finished') toMenu(); else openPauseMenu(); return; }
   if (net) return; // online: the host starts races from the lobby, and loadouts are locked once you're in
   if (code === 'KeyR' && confirmKey(code, 'PRESS R AGAIN TO RESTART')) newRace();
-  if (code === 'Tab') { loadout.forward = cycle(FORWARD, loadout.forward); player.loadout.forward = loadout.forward; flash(`FORWARD: ${WEAPONS[loadout.forward].name}`, 1.2); }
-  if (code === 'KeyQ') { loadout.drop = cycle(DROP, loadout.drop); player.loadout.drop = loadout.drop; flash(`DROP: ${WEAPONS[loadout.drop].name}`, 1.2); }
+  if (code === 'Tab') { loadout.forward = cycle(choices('forward'), loadout.forward); player.loadout.forward = loadout.forward; flash(`FORWARD: ${WEAPONS[loadout.forward].name}`, 1.2); }
+  if (code === 'KeyQ') { loadout.drop = cycle(choices('drop'), loadout.drop); player.loadout.drop = loadout.drop; flash(`DROP: ${WEAPONS[loadout.drop].name}`, 1.2); }
 });
+
+// ---------- the controller ----------
+// Polled once a frame (a pad sends no events for presses). Driving goes into the same input object the keys and the
+// phone use; button presses become the key presses each screen already handles, so no screen needs pad code.
+const pads = createPads();
+let padMode = false; // the last thing used was a controller: hints say A / B / D-PAD (a key press switches back)
+let padWasActive = false;
+function setPadMode(on) { if (padMode !== on) { padMode = on; fe.setPad(on); } }
+addEventListener('gamepaddisconnected', e => pads.disconnect(e.gamepad.index));
+for (const k of ['keydown', 'pointerdown', 'touchstart']) addEventListener(k, () => setPadMode(false), { passive: true });
+function padFrame(dt) {
+  const state = padState({ mode, paused, pm: !!pm, finished: race?.phase === 'finished', series: !!series }), drive = padDrives(state);
+  const out = pads.poll(navigator.getGamepads?.() ?? [], dt, drive ? 'drive' : 'menu');
+  input.setPad(drive ? out.drive : null);
+  if ((out.active && !padWasActive) || out.presses.length) { setPadMode(true); audio.unlock(); }
+  padWasActive = out.active;
+  routePresses(out.presses, state, { menu: b => { if (mode === 'menu') fe.padPress(b); }, key: code => input.press(code) }); // (a loading race ignores menu buttons)
+  if (out.lost && mode === 'race' && !net && !pm && race?.phase !== 'finished') paused = true; // unplugged mid-race: it waits, like a lost window
+}
 
 // Short practical banners (pickups, laps); the announcer's commentary runs as captions alongside.
 function narrate(events) {
   for (const e of events) {
+    const own = eventBanner(e, player); // a weapon's own event (SHIELD UP!, YOU'RE STUNNED!)
+    if (own) { flash(own, 1.2); continue; }
     if (e.type === 'go') { fx.shake = Math.max(fx.shake, 7); fx.flash = Math.max(fx.flash, 0.1); continue; } // GO lands like a punch
     if (e.type === 'count') { fx.shake = Math.max(fx.shake, 2); continue; }
     if (e.type === 'empty' && e.car === player) { flash(e.slot === 'forward' ? 'OUT OF AMMO - REFILLS NEXT LAP' : 'NO DROPS LEFT - REFILLS NEXT LAP', 1.2); continue; }
@@ -285,7 +316,7 @@ function narrate(events) {
     else if (e.type === 'lap' && e.car === player && e.lap < race.laps) flash(e.lap === race.laps - 1 ? 'FINAL LAP!' : `LAP ${e.lap + 1}`);
     else if (e.type === 'pickup' && e.car === player) {
       const c = e.content;
-      flash(c.kind === 'bonus' ? `BONUS: ${WEAPONS[c.weapon].name} x2` : c.kind === 'turbo' ? 'TURBO JACKPOT!' : 'BOMB! PASS IT ON!');
+      flash(c.kind === 'bonus' ? bonusBanner(c.weapon) : c.kind === 'turbo' ? 'TURBO JACKPOT!' : 'BOMB! PASS IT ON!');
     } else if (e.type === 'bombPass' && e.target === player) flash(`${e.car.name} GAVE YOU THE BOMB!`);
     else if (e.type === 'tumble' && e.car === player) flash('BAD LANDING!');
   }
@@ -308,8 +339,15 @@ function viewTopLeft() {
 
 function update(dt) {
   const mine = input.read();
-  if (mine.stick && player) Object.assign(mine, stickDrive(mine.stick, player)); // the phone's thumb stick drives
+  if (mine.stick && player) Object.assign(mine, stickDrive(mine.stick, player)); // the phone's thumb stick (or the pad's left stick) drives
+  padOverride(mine); // a pad's trigger sets the gas and its d-pad the steer
   throttleNow = mine.throttle ?? 0;
+  if (introHold) { // Mel's intro: the world and the camera run, the race itself waits
+    camera.snap(stepIntroHold(introHold, dt));
+    if (holding(introHold)) fe.announcer.tick(dt); else introHold = null; // the countdown sweep starts where the camera is
+    animateWorld(dt);
+    return;
+  }
   if (net?.role === 'guest') {
     if (!net.session.view) { guestToLobby('THE HOST WENT BACK TO THE LOBBY'); return; }
     net.session.frame(dt, mine);
@@ -323,14 +361,24 @@ function update(dt) {
     if (line) { fe.caption(line.text); fe.speak(line); if (net) net.session.caption(line.text); }
   }
   absorbEvents(fx, race.events);
+  for (const v of vehicles) feedAnim(v.anim, v.car, race.events); // hit flash and jolt, the bad-landing flop
   for (const snd of soundsForEvents(race.events, player, race)) audio.play(snd.id, { gain: snd.gain });
   narrate(race.events);
   race.events.length = 0;
+  animateWorld(dt);
+  if ((bannerTimer -= dt) <= 0) banner = null;
+  camera.update(race.phase === 'countdown' ? introFocus(track, player, race.countdown, COUNTDOWN) : player, dt); // the countdown flyover
+}
+
+// What moves without the race being stepped: the cars' idle animation and exhaust, embers, lava bubbles, stack smoke.
+function animateWorld(dt) {
   for (const v of vehicles) {
-    stepAnim(v.anim, v.car, dt, v.rig.stride ?? 1);
+    stepAnim(v.anim, v.car, dt, v.rig.stride ?? 1, race.track.groundAt);
     v.anim.aim = aimOf(v.car);
     if (!v.car.wrecked && !v.car.fallen && !v.car.flying) emitVehicle(fx, v.car, v.anim, v.rig, dt);
+    emitCarFx(fx, v.car, v.anim, v.rig, dt); // landing dust, smoke by armour, the hulk's smoke
   }
+  emitEntities(fx, race.entities, dt); // the weapons' trails
   // embers and bubbles over a few random lava pixels on screen; smoke from the stacks
   const tl = viewTopLeft(), lava = [];
   for (let k = 0; k < 4; k++) {
@@ -342,8 +390,6 @@ function update(dt) {
   const stacks = world.props.filter(p => p.type === 'stack').map(p => ({ x: p.x, y: p.y, top: STACK_TOP }));
   emitAmbient(fx, lava, stacks, dt);
   stepFx(fx, dt);
-  if ((bannerTimer -= dt) <= 0) banner = null;
-  camera.update(race.phase === 'countdown' ? introFocus(track, player, race.countdown, COUNTDOWN) : player, dt); // the countdown flyover
 }
 
 // A name-tag card above every live car for the whole race, YOU on the player's.
@@ -352,20 +398,21 @@ function drawNameTags(tl) {
   drawTags(ctx, layoutTags(race.cars, project, standings(race), player), player);
 }
 
-const SERIES_HINT = { keys: 'ENTER OR CLICK FOR THE STANDINGS', touch: 'TAP FOR THE STANDINGS' };
+const SERIES_HINT = { keys: 'ENTER OR CLICK FOR THE STANDINGS', touch: 'TAP FOR THE STANDINGS', pad: 'A OR CLICK FOR THE STANDINGS' };
 function render() {
   const tl = viewTopLeft();
   const sh = fx.shake ? Math.round((Math.random() - 0.5) * fx.shake) : 0, sv = fx.shake ? Math.round((Math.random() - 0.5) * fx.shake) : 0;
   drawScene(ctx, { race, world, frame, cam: { x: tl.x + sh, y: tl.y + sv }, t, fx, sprites, vehicles, vdraw, viewW: VIEW_W, viewH: VIEW_H });
+  if (introHold) return; // the course tour: no tags or HUD over a view far from the cars (Mel's caption still shows)
   drawNameTags(tl);
-  const resultsHint = series ? (finishedFor >= TIMING.seriesResultsSecs ? SERIES_HINT[touchMode ? 'touch' : 'keys'] : ' ') : net ? undefined : quickHint(touchMode);
-  drawHud(ctx, { race, player, banner, t, portrait: portraitCanvas(player.stats.driver, t % 3.2 > 3 ? 1 : 0), minimap, resultsHint,
+  const resultsHint = series ? (finishedFor >= TIMING.seriesResultsSecs ? SERIES_HINT[touchMode ? 'touch' : padMode ? 'pad' : 'keys'] : ' ') : net ? undefined : quickHint(touchMode, padMode);
+  drawHud(ctx, { race, player, banner, t, portrait: portraitCanvas(player.stats.driver, t % 3.2 > 3 ? 1 : 0), minimap, resultsHint, pad: padMode && !touchMode,
     panelX: softShown ? padClearX(innerWidth, innerHeight) : null }); // clear of the phone d-pad
 }
 
 // ---------- the series ----------
 function startSeries(pick) {
-  series = createSeriesFlow({ def: SERIES[0], player: pick, rng: Math.random, storage: globalThis.localStorage ?? null });
+  series = createSeriesFlow({ def: SERIES[0], player: pick, rng: Math.random, storage: globalThis.localStorage ?? null, weapons: WEAPONS });
   loadout = { ...pick.loadout };
   fe.suspend();
   fromScreen = 'ride';
@@ -375,20 +422,21 @@ function startSeries(pick) {
 }
 
 function seriesStep(r) {
+  if (r.screen === 'store') { fe.showStore(r.view); return; } // between races: the store, then next() again
   if (r.transmission) { playTransmission(r.transmission, () => seriesStep(series.next())); return; }
   const { track: key, nextTrack, entrants } = r.race;
   seriesIds = entrants.map(e => e.id);
-  const grid = entrants.map(e => ({ driver: e.driver, vehicle: e.vehicle, human: !!e.isPlayer, loadout: e.isPlayer ? { ...loadout } : undefined }));
+  const grid = entrants.map(e => ({ driver: e.driver, vehicle: e.vehicle, upgrades: e.upgrades, human: !!e.isPlayer, loadout: e.isPlayer ? { ...loadout } : undefined }));
   newRace(grid, key).then(() => { if (nextTrack) worlds.prefetch(nextTrack); }); // the next course bakes while this one races
 }
 
 // The race is over: points, then the standings (or the champion / beaten screen) with a flame wipe.
 function seriesAfterRace() {
   if (!series || finishedFor < TIMING.seriesResultsSecs) return;
-  const res = series.finish(standings(race).map(c => seriesIds[c.id]));
+  const res = series.finish(standings(race).map(c => seriesIds[c.id]), Object.fromEntries(race.cars.map(c => [seriesIds[c.id], c.kills]))); // kills: the wreck bonus
   fe.announcer.save();
   race = null; mode = 'menu';
-  fe.state.loadout = { ...loadout }; // the standings' weapon pickers start from what you raced with
+  fe.state.loadout = { ...loadout }; // the store's weapon pickers start from what you raced with
   fe.showSeries(res.screen, res.view);
 }
 
@@ -437,6 +485,7 @@ screen.addEventListener('click', e => {
     const p = toCanvas(e.clientX, e.clientY, screen.getBoundingClientRect(), screen.width, screen.height), r = pmHits.at(p.x, p.y);
     if (r) { pauseAction('select', r.i); pauseAction('ok'); }
   } else if (mode === 'race' && paused) { if (!upright()) { paused = false; input.read(); } }
+  else if (mode === 'race' && introHold) skipTour();
   else if (mode === 'race') {
     const tap = afterRaceTap({ series: !!series, online: !!net, phase: race?.phase, finishedFor, minSecs: TIMING.seriesResultsSecs });
     if (tap === 'series') seriesAfterRace(); else if (tap === 'menu') toMenu();
@@ -470,7 +519,7 @@ function tick(now) {
   const dt = Math.max(0, Math.min(0.25, (now - last) / 1000));
   last = now;
   requestAnimationFrame(tick); // first, so one bad frame can never stop the game for good
-  try { frameStep(dt); } catch (err) {
+  try { padFrame(dt); frameStep(dt); } catch (err) {
     console.error(err);
     if (net) leaveOnline('SOMETHING WENT WRONG ONLINE'); // most likely something odd off the network
   }
@@ -508,9 +557,9 @@ function frameStep(dt) {
       ctx.fillStyle = COLOR.pauseVeil; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       drawStyled(ctx, 'PAUSED', VIEW_W / 2, LAYOUT.pause.titleY, 'huge', 'gold', { align: 'center' });
     }
-    if (!pm && !upright() && Math.floor(performance.now() / (TIMING.pauseBlinkSecs * 1000)) % 2) drawStyled(ctx, touchMode ? 'TAP TO RESUME' : 'PRESS ANY KEY OR CLICK', VIEW_W / 2, LAYOUT.pause.hintY, 'body', 'text', { align: 'center' });
+    if (!pm && !upright() && Math.floor(performance.now() / (TIMING.pauseBlinkSecs * 1000)) % 2) drawStyled(ctx, touchMode ? 'TAP TO RESUME' : padMode ? 'PRESS ANY BUTTON' : 'PRESS ANY KEY OR CLICK', VIEW_W / 2, LAYOUT.pause.hintY, 'body', 'text', { align: 'center' });
   } else if (mode === 'race') {
-    acc = introHold ? 0 : acc + dt * FAST;
+    acc += dt * FAST; // (during Mel's intro update steps the world and the tour, not the race)
     while (acc >= STEP && mode === 'race') { update(STEP); acc -= STEP; t += STEP; }
     if (mode !== 'race') return;
     if (race.phase === 'finished') finishedFor += dt;
@@ -541,7 +590,7 @@ const controls = createTouchControls(document.body, input, window, openPauseMenu
 controls.show(false);
 
 function seriesAction(a) {
-  if (a.seriesNext && series) { fromScreen = 'standings'; loadout = { ...fe.state.loadout }; seriesStep(series.next()); }
+  if (a.seriesNext && series) { fromScreen = fe.state.screen; loadout = { ...fe.state.loadout }; seriesStep(series.next()); } // from the standings or the store
   else if (a.seriesRetry && series) { fromScreen = 'beaten'; seriesStep(series.retry()); }
   else if (a.seriesQuit) series = null;
 }
@@ -606,6 +655,8 @@ window.addEventListener('pagehide', () => net?.session.close());
 if (debugEnabled(location.hostname, location.search)) window.rrhr = {
   get race() { return race; }, get player() { return player; }, get world() { return world; }, get track() { return track; }, input,
   get mode() { return mode; }, fe, audio, voice, get net() { return net; }, online, get series() { return series; }, get trans() { return trans; },
+  get camera() { return camera; }, get fx() { return fx; }, // headless looks place the view and settle the effects
+
   render: () => render(), update: dt => update(dt ?? STEP), newRace, frameStep: dt => frameStep(dt ?? STEP),
   skipTransmission, seriesAfterRace: () => { finishedFor = Math.max(finishedFor, TIMING.seriesResultsSecs); seriesAfterRace(); },
 };

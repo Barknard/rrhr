@@ -15,6 +15,7 @@ export function transitionFor(from, to) {
   if ((from === 'driver' && to === 'ride') || (from === 'ride' && to === 'driver')) return 'whip';
   if ((from === 'ride' && to === 'vs') || (from === 'vs' && to === 'race')) return 'shutter';
   if (from === 'results' && to === 'standings') return 'flame';
+  if (from === 'standings' && to === 'store') return 'whip';
   if (from === 'transmission' || to === 'transmission') return 'static';
   return 'flame';
 }

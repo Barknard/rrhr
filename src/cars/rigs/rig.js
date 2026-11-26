@@ -1,4 +1,6 @@
 import { bakeModel } from '../../render/voxel/bake.js';
+import { damageRanks, markDamage, rawField } from '../../render/voxel/damageMask.js';
+import { charOptions } from '../damage/index.js';
 
 // A vehicle rig is { key, sets: { name: partSet }, pose(anim, car, t) -> items, extras?(anim, car, t) }.
 // A part set is a model baked at every heading for each of its variants (spin phases, gait phases,
@@ -28,6 +30,27 @@ export function spinVariant(angle, rate, period, t) {
   return k < 0 ? k + SPIN_PHASES : k;
 }
 
+// One variant of a part set, as the baker gets it: a set that chars (cars/damage/<key>.js `char`) carries the char
+// mask, a damage value on every voxel (damageMask.js), ranked against its variant 0 so every lean or swing sprite
+// shares one scorch. Used by the race bake, the tilt bake and the built-damage bake alike.
+const charred = new Map(); // `${rig.key}/${set}` -> { opts, ranks } | null
+export function charOf(rig, name, model0 = null) {
+  const k = `${rig.key}/${name}`;
+  if (!charred.has(k)) {
+    const m0 = model0 ?? rig.sets[name].make(0), opts = charOptions(rig, name, m0);
+    const raw = opts && rawField(m0.voxels, opts);
+    charred.set(k, opts ? { opts, ranks: damageRanks(m0, opts, raw), raw0: model0 ? raw : null } : null);
+  }
+  return charred.get(k);
+}
+export function makePart(rig, name, v = 0) {
+  const m = rig.sets[name].make(v), ch = charOf(rig, name, v === 0 ? m : null);
+  if (!ch) return m;
+  const raw = v === 0 ? ch.raw0 : null; // variant 0's field was just worked out for the ranking: use it once
+  ch.raw0 = null;
+  return markDamage(m, ch.opts, ch.ranks, raw);
+}
+
 const cache = new Map();
 export function bakeRig(rig, headings = 32) {
   const key = `${rig.key}@${headings}`;
@@ -35,7 +58,7 @@ export function bakeRig(rig, headings = 32) {
     const sets = {};
     for (const [name, set] of Object.entries(rig.sets)) {
       sets[name] = [];
-      for (let v = 0; v < set.variants; v++) sets[name].push(bakeModel(set.make(v), headings));
+      for (let v = 0; v < set.variants; v++) sets[name].push(bakeModel(makePart(rig, name, v), headings));
     }
     cache.set(key, { sets, headings });
   }
@@ -44,7 +67,9 @@ export function bakeRig(rig, headings = 32) {
 
 // items: { set, variant = 0, ox, oy, oz = 0, dh = 0, dz = 0 } in voxels, vehicle space (+x = nose, +z = up).
 export function composeParts(comp, baked, items, heading, headings = baked.headings ?? 32) {
-  const c = Math.cos(heading), s = Math.sin(heading);
+  // Part offsets turn by the heading the body sprite was snapped to, not the true one. Otherwise a wheel
+  // or saw slides 2 to 3 px against the body between snaps and jumps back when the sprite changes.
+  const snapped = (headingIndex(heading, headings) * TAU) / headings, c = Math.cos(snapped), s = Math.sin(snapped);
   for (const it of items) {
     const frames = baked.sets[it.set][it.variant ?? 0];
     const ox = it.ox ?? 0, oy = it.oy ?? 0, oz = it.oz ?? 0;

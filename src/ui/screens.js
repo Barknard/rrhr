@@ -1,7 +1,11 @@
 import { createIntroState, skipIntro, stepIntro } from './introVideo.js';
 import { DRIVER_KEYS } from '../drivers/drivers.js';
-import { BOSS, driverDef } from '../series/bosses.js';
+import { BOSS, driverDef, vehicleStats } from '../series/bosses.js';
 import { normalizeCode, CODE_LENGTH } from '../net/protocol.js';
+import { softKeys, startKey, moveKey } from './softKeyboard.js';
+import { WEAPONS, loadoutChoices } from '../combat/weapons.js';
+import { storeItemIds, buy, sellBack } from '../series/store.js';
+import { money } from '../series/economy.js';
 
 // The front-end flow as a pure state machine: content gate -> title -> (options) -> CHOOSE YOUR DRIVER ->
 // CHOOSE YOUR RIDE (vehicle, weapons, GO TO RACE / BACK) -> VS -> race. RACE and SERIES both pick this way; a
@@ -10,6 +14,7 @@ import { normalizeCode, CODE_LENGTH } from '../net/protocol.js';
 // { sfx, say: [{trigger, vars}], speak, leave, setSetting: [key, value], start: {mode, player, rivals?},
 //   online: 'host', join: code, saveName, pick, ready, startOnline, leaveOnline, cancelJoin,
 //   seriesNext, seriesRetry, seriesQuit }.
+// Between series races: the standings, then THE SLAG SHOP (enterStore), where the weapons are picked too.
 // Online: HOST ONLINE / JOIN ONLINE (after a one-time name) -> lobby. Picking in the lobby runs the same two
 // phases, and GO returns to the lobby READY. The host starts the race. The boss is never offered online.
 // The front end plays the sfx (ids from docs/audio/sfx-list.md) and the music, and the announcer (say / speak) is
@@ -20,10 +25,19 @@ import { normalizeCode, CODE_LENGTH } from '../net/protocol.js';
 export const VEHICLE_KEYS = ['grinder', 'widowmaker', 'boneshaker', 'hellwheel', 'skimmer', 'nullHalo', 'hogHitch',
   'stomper', 'gravedigger', 'rattler', 'lastRide', 'afterburner', 'demoDerrick', 'whirlybird'];
 
-export const FORWARD_WEAPONS = ['arc', 'saw', 'harpoon'];
-export const DROP_WEAPONS = ['mine', 'napalm'];
+// WHICH WEAPONS CAN I PICK: the one question every picker (the ride step, the store) and the in-race Tab/Q cycling
+// (main.js) asks. The rule is the registry's loadoutChoices: start weapons always, store weapons when owned, crate
+// weapons never. Quick race and online own every store weapon (owned = true); a series owns only what its store
+// sold you (s.owned: the series garage's own list of bought keys, handed over by enterStore; empty at its start).
+export const weaponChoices = (s, slot) => loadoutChoices(slot, s.mode === 'series' && !s.online ? (s.owned ?? []) : true);
+export const FORWARD_WEAPONS = loadoutChoices('forward'); // everything a quick race offers
+export const DROP_WEAPONS = loadoutChoices('drop');
 export const RIDE_ROWS = ['vehicle', 'forward', 'drop', 'go', 'back'];
-export const SERIES_ITEMS = { standings: ['forward', 'drop', 'next', 'quit'], champion: ['done'], beaten: ['retry', 'quit'] };
+export const SERIES_ITEMS = { standings: ['next', 'quit'], champion: ['done'], beaten: ['retry', 'quit'] };
+
+// The store's rows, top to bottom: the four upgrade lines, the ammo, the weapon shelf, the two weapon pickers,
+// START NEXT RACE and QUIT SERIES.
+export const storeRows = s => [...storeItemIds(s.store.registry), 'forward', 'drop', 'start', 'quit'];
 
 export const MENU = [
   { id: 'race', label: 'RACE' },
@@ -55,7 +69,7 @@ export const pickedVehicle = s => vehicleList(s)[s.select.vehicleIdx] ?? VEHICLE
 
 export function createScreens({ rng = Math.random, settings = DEFAULT_SETTINGS, playerName = '', unlocks = { series2: false, boss: false } } = {}) {
   return {
-    screen: 'gate', t: 0, rng, settings: { ...DEFAULT_SETTINGS, ...settings }, unlocks: { ...unlocks }, mode: 'race', series: null, seriesIdx: 0, touch: false,
+    screen: 'gate', t: 0, rng, settings: { ...DEFAULT_SETTINGS, ...settings }, unlocks: { ...unlocks }, mode: 'race', series: null, seriesIdx: 0, touch: false, pad: false, kb: null,
     playerName, nameInput: '', nameFor: null, joinCode: '', joinStatus: null, joinError: null, online: null, lobby: null,
     menuIdx: 0, optIdx: 0, flash: null,
     select: { step: 'driver', driverIdx: 0, vehicleIdx: 0, row: 'vehicle' },
@@ -95,6 +109,7 @@ export function input(s, action, arg = 0) {
         if (item.disabled) { out.sfx = 'ui_back'; s.flash = { text: `${item.label}: COMING SOON`, t: 1.5 }; }
         else if (item.id === 'race' || item.id === 'series') {
           s.mode = item.id; s.screen = 'select'; s.select.step = 'driver'; out.sfx = 'ui_select';
+          s.owned = item.id === 'series' ? [] : null; s.store = null; fitLoadout(s); // a new series has bought nothing yet
           s.select.driverIdx = Math.min(s.select.driverIdx, driverList(s).length - 1); s.select.vehicleIdx = Math.min(s.select.vehicleIdx, vehicleList(s).length - 1); // the boss strips may have shrunk
         }
         else if (item.id === 'options') { s.screen = 'options'; s.optIdx = 0; out.sfx = 'ui_select'; }
@@ -160,7 +175,7 @@ export function input(s, action, arg = 0) {
         const d = action === 'left' ? -1 : 1;
         if (sel.row === 'vehicle') sel.vehicleIdx = wrap(sel.vehicleIdx + d, vehicleList(s).length);
         else if (sel.row === 'forward' || sel.row === 'drop') {
-          const list = sel.row === 'forward' ? FORWARD_WEAPONS : DROP_WEAPONS;
+          const list = weaponChoices(s, sel.row);
           s.loadout[sel.row] = list[wrap(list.indexOf(s.loadout[sel.row]) + d, list.length)];
         } else sel.row = sel.row === 'go' ? 'back' : 'go';
         out.sfx = 'ui_move';
@@ -180,28 +195,17 @@ export function input(s, action, arg = 0) {
     }
     case 'standings': case 'champion': case 'beaten': {
       const items = SERIES_ITEMS[s.screen], item = items[s.seriesIdx];
-      const weapon = item === 'forward' || item === 'drop';
-      if (s.quitAsk) { // QUIT THE SERIES? YES / NO: only YES leaves
-        const q = s.quitAsk;
-        if (action === 'select') q.idx = hovered(out, q.idx, wrap(arg, 2));
-        else if (['up', 'down', 'left', 'right'].includes(action)) { q.idx = 1 - q.idx; out.sfx = 'ui_move'; }
-        else if (action === 'back' || (action === 'ok' && q.idx === 1)) { s.quitAsk = null; out.sfx = 'ui_back'; }
-        else if (action === 'ok') { s.quitAsk = null; s.screen = 'title'; s.series = null; out.seriesQuit = true; out.sfx = 'ui_back'; }
-        break;
-      }
+      if (s.quitAsk) { quitPrompt(s, action, arg, out); break; }
       if (action === 'back' && s.screen !== 'champion') { s.seriesIdx = items.indexOf('quit'); out.sfx = 'ui_move'; } // Esc or right-click only moves to QUIT
       else if (action === 'select') s.seriesIdx = hovered(out, s.seriesIdx, wrap(arg, items.length));
-      else if (weapon && (action === 'left' || action === 'right' || action === 'ok')) { // change weapons before each race
-        const list = item === 'forward' ? FORWARD_WEAPONS : DROP_WEAPONS;
-        s.loadout[item] = list[wrap(list.indexOf(s.loadout[item]) + (action === 'left' ? -1 : 1), list.length)];
-        out.sfx = 'ui_move';
-      } else if (['up', 'down', 'left', 'right'].includes(action)) { s.seriesIdx = wrap(s.seriesIdx + (action === 'up' || action === 'left' ? -1 : 1), items.length); out.sfx = 'ui_move'; }
+      else if (['up', 'down', 'left', 'right'].includes(action)) { s.seriesIdx = wrap(s.seriesIdx + (action === 'up' || action === 'left' ? -1 : 1), items.length); out.sfx = 'ui_move'; }
       else if (action === 'ok' && item === 'quit') { s.quitAsk = { idx: 1 }; out.sfx = 'ui_select'; } // NO is the safe default
       else if (action === 'back' || (action === 'ok' && item === 'done')) { s.screen = 'title'; s.series = null; out.seriesQuit = true; out.sfx = 'ui_back'; }
       else if (action === 'ok' && item === 'next') { out.seriesNext = true; out.sfx = 'ui_select'; } // the game takes over the screen
       else if (action === 'ok' && item === 'retry') { out.seriesRetry = true; out.sfx = 'ui_select'; }
       break;
     }
+    case 'store': storeInput(s, action, arg, out); break;
     case 'vs':
       if (action === 'ok') return tick(s, VS_TIME);
       break;
@@ -225,6 +229,77 @@ export function pointer(s, region, kind, locked = false) {
   return outs;
 }
 
+// QUIT THE SERIES? YES / NO: only YES leaves (NO is the default; Esc answers NO).
+function quitPrompt(s, action, arg, out) {
+  const q = s.quitAsk;
+  if (action === 'select') q.idx = hovered(out, q.idx, wrap(arg, 2));
+  else if (['up', 'down', 'left', 'right'].includes(action)) { q.idx = 1 - q.idx; out.sfx = 'ui_move'; }
+  else if (action === 'back' || (action === 'ok' && q.idx === 1)) { s.quitAsk = null; out.sfx = 'ui_back'; }
+  else if (action === 'ok') { s.quitAsk = null; s.screen = 'title'; s.series = null; s.store = null; out.seriesQuit = true; out.sfx = 'ui_back'; }
+}
+
+// THE SLAG SHOP between series races. view comes from the series flow (flow.js storeView) and holds the series'
+// own garage, so what is bought here is what the next race gets. Mel says hello; tick() counts the purse on screen.
+export function enterStore(s, view) {
+  s.screen = 'store'; s.quitAsk = null;
+  s.store = { ...view, registry: view.weapons ?? WEAPONS, idx: 0, shown: view.garage.purse };
+  s.owned = view.garage.weapons; // the pickers (and Tab/Q in the next race) read the garage's own list, live
+  fitLoadout(s);
+  return { say: [{ trigger: 'shop_browse', vars: storeVars(s) }] };
+}
+// What Mel's shop lines fill in: {name} the driver, {car} the ride, {item} what was just bought.
+const ITEM_SAID = { engine: 'AN ENGINE UPGRADE', armor: 'MORE ARMOR', tires: 'NEW TIRES', nitro: 'MORE NITRO', 'ammo.forward': 'AN EXTRA GUN SHOT', 'ammo.drop': 'AN EXTRA DROP' };
+const storeVars = (s, id) => ({
+  name: driverDef(s.store.driver)?.short ?? '', car: vehicleStats(s.store.vehicle)?.name ?? '',
+  item: ITEM_SAID[id] ?? (id?.startsWith('weapon.') ? `THE ${s.store.registry[id.slice(7)]?.name ?? ''}` : ''),
+});
+// The loadout can only hold weapons the pickers offer (a weapon sold back leaves it, too).
+function fitLoadout(s) {
+  for (const slot of ['forward', 'drop']) {
+    const list = weaponChoices(s, slot);
+    if (!list.includes(s.loadout[slot])) s.loadout[slot] = list[0];
+  }
+}
+
+// Store rows: ENTER (or RIGHT, or a tap) buys the next level, LEFT sells back what this visit bought. The weapon
+// pickers cycle with LEFT/RIGHT/ENTER; START and QUIT sit side by side. Esc only moves to QUIT, like the standings.
+function storeInput(s, action, arg, out) {
+  const st = s.store, rows = storeRows(s), item = rows[st.idx];
+  if (s.quitAsk) { quitPrompt(s, action, arg, out); return; }
+  if (action === 'select') { st.idx = hovered(out, st.idx, wrap(arg, rows.length)); return; }
+  if (action === 'back') { st.idx = rows.indexOf('quit'); out.sfx = 'ui_move'; return; }
+  if (action === 'up' || action === 'down') { st.idx = wrap(st.idx + (action === 'up' ? -1 : 1), rows.length); out.sfx = 'ui_move'; return; }
+  if (item === 'forward' || item === 'drop') {
+    const list = weaponChoices(s, item);
+    s.loadout[item] = list[wrap(list.indexOf(s.loadout[item]) + (action === 'left' ? -1 : 1), list.length)];
+    out.sfx = 'ui_move';
+  } else if (item === 'start' || item === 'quit') {
+    if (action === 'left' || action === 'right') { st.idx = rows.indexOf(item === 'start' ? 'quit' : 'start'); out.sfx = 'ui_move'; }
+    else if (item === 'start') { out.seriesNext = true; out.sfx = 'ui_select'; } // the game takes over the screen
+    else { s.quitAsk = { idx: 1 }; out.sfx = 'ui_select'; } // NO is the safe default
+  } else if (action === 'left') sellItem(s, item, out);
+  else buyItem(s, item, out);
+}
+
+function buyItem(s, id, out) {
+  const st = s.store, r = buy(st.garage, id, st.registry);
+  if (r.ok) { out.sfx = 'ui_buy'; out.say = [{ trigger: 'shop_buy', vars: storeVars(s, id) }]; return; }
+  if (r.why === 'broke') {
+    out.sfx = 'ui_broke'; out.say = [{ trigger: 'shop_broke', vars: storeVars(s, id) }];
+    s.flash = { text: `NEED ${money(r.short)} MORE`, t: 1.5 };
+    return;
+  }
+  out.sfx = 'ui_back';
+  s.flash = { text: r.why === 'max' ? 'MAXED OUT' : 'ALREADY YOURS', t: 1.2 };
+}
+
+function sellItem(s, id, out) {
+  const st = s.store;
+  out.sfx = 'ui_back';
+  if (!sellBack(st.garage, id).ok) { s.flash = { text: 'ONLY THIS VISIT\'S BUYS SELL BACK', t: 1.5 }; return; }
+  fitLoadout(s);
+}
+
 // Between series races: the standings, then SERIES CHAMPION or KING CINDER WINS. view comes from the series flow.
 export function enterSeriesScreen(s, screen, view) {
   s.screen = screen; s.series = view; s.quitAsk = null; s.seriesIdx = Math.max(0, SERIES_ITEMS[screen].indexOf('next')); // NEXT RACE first
@@ -243,6 +318,24 @@ export function typeChar(s, ch) {
   const c = String(ch).toUpperCase();
   if (s.screen === 'name' && /^[A-Z0-9 ]$/.test(c) && s.nameInput.length < NAME_MAX && !(c === ' ' && !s.nameInput)) s.nameInput += c;
   else if (s.screen === 'join' && /^[A-Z]$/.test(c) && s.joinCode.length < CODE_LENGTH && s.joinStatus !== 'connecting') { s.joinCode += c; s.joinError = null; }
+}
+
+// A controller button on any screen: a, b, start, y, or a direction. Most screens take it as the same action a key
+// gives (A and Start confirm, B backs out). The typing screens (name, room code) put a cursor on the tap keyboard
+// instead: the d-pad moves it, A types the key under it, Y deletes, Start is OK, B goes back.
+export const kbIndex = s => (s.kb?.screen === s.screen ? s.kb.idx : startKey(s.screen));
+export function padInput(s, button) {
+  if (s.screen !== 'name' && s.screen !== 'join') {
+    const action = { up: 'up', down: 'down', left: 'left', right: 'right', a: 'ok', start: 'ok', b: 'back' }[button];
+    return action ? input(s, action) : {};
+  }
+  const idx = kbIndex(s), keys = softKeys(s.screen);
+  if (['up', 'down', 'left', 'right'].includes(button)) { s.kb = { screen: s.screen, idx: moveKey(s.screen, idx, button) }; return { sfx: 'ui_move' }; }
+  if (button === 'a') return pressKey(s, keys[idx].k);
+  if (button === 'y') { backspace(s); return { sfx: 'ui_move' }; }
+  if (button === 'start') return input(s, 'ok');
+  if (button === 'b') return input(s, 'back');
+  return {};
 }
 
 // A key on the tap keyboard (softKeyboard.js): a letter or digit, SPC, DEL, OK or BACK.
@@ -291,6 +384,10 @@ export function tick(s, dt) {
     return {};
   }
   if (s.flash && (s.flash.t -= dt) <= 0) s.flash = null;
+  if (s.screen === 'store' && s.store) { // the purse on screen counts down (or back up, on a sell back) to the real one
+    const st = s.store, d = st.garage.purse - st.shown;
+    st.shown = Math.abs(d) < 1 ? st.garage.purse : st.shown + Math.sign(d) * Math.min(Math.abs(d), Math.max(Math.abs(d) * 12 * dt, 8000 * dt));
+  }
   if (s.screen === 'vs' && (s.vs.timer += dt) >= VS_TIME) {
     s.screen = 'race';
     return { start: { mode: 'race', player: s.player, rivals: s.vs.rivals } };

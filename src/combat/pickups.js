@@ -1,31 +1,61 @@
-import { applyDamage, NITRO_MAX, NITRO_TIME } from './damage.js';
+import { applyDamage, nitroMax, NITRO_TIME } from './damage.js';
 import { touching } from '../physics/collide.js';
-import { WEAPONS } from './weapons.js';
+import { WEAPONS, WEAPON_LIST } from './weapons/index.js';
+import { reachesCrate } from './weapons/common.js';
 import { BALANCE } from './balance.js';
 
 export const CRATE_RESPAWN = 8;     // s
 export const BOMB_FUSE = 4;         // s
-const CRATE_RADIUS = 0.75;
 const CRATE_SIDE = 1.3;             // crates sit in pairs this far either side of the centerline
-const BONUS_SHOTS = 2;
 const BOMB = BALANCE.bomb;
 const PAD = { reach: 0.6, vz: 38, speedMul: 1.25, cooldown: 1.5 };
 const TUMBLE = { angle: Math.cos((50 * Math.PI) / 180), keep: 0.35, dmg: 10 };
-const WEAPON_KEYS = Object.keys(WEAPONS);
 
 const alive = c => !c.wrecked && !c.fallen && !c.flying; // a car flying off the track can't be hit
 
-export function rollCrate(rng) {
-  const r = rng();
-  if (r < 0.6) return { kind: 'bonus', weapon: WEAPON_KEYS[Math.floor(rng() * WEAPON_KEYS.length)] };
-  if (r < 0.85) return { kind: 'turbo' };
+// The bonus half of the crate odds: each weapon's crate weight (from its module), in registry order. keys: the
+// weapons this race's crates may hold (default every weapon with a weight; a test can hold it to a few).
+export function crateTable(keys = WEAPON_LIST.filter(w => w.crate > 0).map(w => w.key)) {
+  const cum = [];
+  let total = 0;
+  for (const k of keys) {
+    if (!WEAPONS[k]) throw new Error(`no weapon '${k}' to put in a crate`);
+    total += WEAPONS[k].crate;
+    cum.push(total);
+  }
+  return { keys: [...keys], cum, total };
+}
+const DEFAULT_TABLE = crateTable();
+
+// u in [0, 1) -> a weapon, by weight (equal weights pick exactly as floor(u * n) would).
+function pickWeapon(u, table) {
+  const x = u * table.total;
+  for (let i = 0; i < table.cum.length; i++) if (x < table.cum[i]) return table.keys[i];
+  return table.keys[table.keys.length - 1];
+}
+
+// One table of crate odds: what kind of thing is inside (BALANCE.crate), then which weapon for a bonus.
+export function rollCrate(rng, table = DEFAULT_TABLE) {
+  const r = rng(), odds = BALANCE.crate;
+  if (r < odds.bonus) return { kind: 'bonus', weapon: pickWeapon(rng(), table) };
+  if (r < odds.bonus + odds.turbo) return { kind: 'turbo' };
   return { kind: 'bomb' };
 }
 
+// Every possible crate content with its overall chance, for the balance table and tests.
+export function crateOdds(table = DEFAULT_TABLE) {
+  const odds = BALANCE.crate, out = table.keys.map((k, i) => ({ kind: 'bonus', weapon: k, p: (odds.bonus * WEAPONS[k].crate) / table.total }));
+  return [...out, { kind: 'turbo', p: odds.turbo }, { kind: 'bomb', p: odds.bomb }];
+}
+
+// A bonus is held for its shots (used before the loadout), except a self weapon that works the moment it is taken.
 export function grantCrate(race, car, content) {
-  if (content.kind === 'bomb' && car.bomb) content = { kind: 'bonus', weapon: WEAPON_KEYS[Math.floor(race.rng() * WEAPON_KEYS.length)] };
-  if (content.kind === 'bonus') car.bonus = { weapon: content.weapon, shots: BONUS_SHOTS };
-  else if (content.kind === 'turbo') { car.nitro = NITRO_MAX; car.boostTimer = NITRO_TIME; }
+  if (content.kind === 'bomb' && car.bomb) content = { kind: 'bonus', weapon: pickWeapon(race.rng(), race.crateTable ?? DEFAULT_TABLE) };
+  if (content.kind === 'bonus') {
+    const w = WEAPONS[content.weapon];
+    if (w.slot === 'self' && w.trigger === 'pickup') w.launch(race, car);
+    else car.bonus = { weapon: content.weapon, shots: w.bonusShots };
+  } else if (content.kind === 'turbo') { car.nitro = Math.max(car.nitro, nitroMax(car)); car.boostTimer = NITRO_TIME; } // full to the car's own maximum (bought extras too), never lower
   else car.bomb = { fuse: BOMB_FUSE, cooldown: 0, from: null };
   race.events.push({ type: 'pickup', car, content });
 }
@@ -37,6 +67,7 @@ export function setupPickups(race) {
     return [-1, 1].map(side => ({ s, x: p.x + nx * side * CRATE_SIDE, y: p.y + ny * side * CRATE_SIDE, z: p.h, active: true, timer: 0 }));
   });
   race.pads = (def.pads ?? []).map(s => { const p = track.pointAt(s); return { s, x: p.x, y: p.y, z: p.h, dir: p.dir }; });
+  race.crateTable = crateTable(race.crateWeapons);
 }
 
 function explodeBomb(race, car) {
@@ -56,8 +87,8 @@ export const pickupSystem = {
     const { track } = race;
     for (const crate of race.crates) {
       if (!crate.active) { if ((crate.timer -= dt) <= 0) crate.active = true; continue; }
-      const car = race.cars.find(c => alive(c) && Math.hypot(c.x - crate.x, c.y - crate.y) < CRATE_RADIUS && Math.abs(c.z - crate.z) < 12);
-      if (car) { crate.active = false; crate.timer = CRATE_RESPAWN; grantCrate(race, car, rollCrate(race.rng)); }
+      const car = race.cars.find(c => alive(c) && reachesCrate(c, crate.x, crate.y, crate.z));
+      if (car) { crate.active = false; crate.timer = CRATE_RESPAWN; grantCrate(race, car, rollCrate(race.rng, race.crateTable)); }
     }
 
     for (const car of race.cars) {

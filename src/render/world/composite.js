@@ -55,45 +55,5 @@ export function composite(world, camX, camY, t, out, W = 640, H = 360) {
   return out;
 }
 
-const darken = (v, f) => ((v & 0xff000000) | (Math.round(((v >> 16) & 255) * f) << 16) | (Math.round(((v >> 8) & 255) * f) << 8) | Math.round((v & 255) * f)) >>> 0;
-const MAX_STAIN = 0.7; // marks never take a pixel below 30% of its original brightness
-
-// Stamps a skid mark or a scorch into the layer at layer pixel (x, y): an ellipse r wide, r/2 tall.
-// Scorches are dark with ragged edges; skids are a light darkening. Lava is never stamped. Each stained
-// pixel remembers its original colours (world.stains), so marks stop at a floor and resetStamps()
-// wipes the track clean for the next race.
-export function stamp(world, x, y, r, type, strength = 1) {
-  if (!Number.isFinite(x) || !Number.isFinite(y) || !(r > 0)) return;
-  const { W, H, base, hot, kind } = world, ry = Math.max(1, r / 2);
-  const stains = (world.stains ??= new Map());
-  x = Math.round(x); y = Math.round(y);
-  for (let dy = -Math.ceil(ry); dy <= ry; dy++) {
-    const yy = y + dy;
-    if (yy < 0 || yy >= H) continue;
-    for (let dx = -Math.ceil(r); dx <= r; dx++) {
-      const xx = x + dx;
-      if (xx < 0 || xx >= W) continue;
-      const d = Math.hypot(dx / r, dy / ry);
-      if (d > 1) continue;
-      const i = yy * W + xx;
-      if (kind[i] !== KIND.SOLID && kind[i] !== KIND.HOT) continue;
-      let add;
-      if (type === 'scorch') {
-        if (d > 0.7 && ((xx * 7 + yy * 13) % 5) < 2) continue; // ragged edge
-        add = 0.6 * strength * (1 - d * 0.6);
-      } else add = 0.16 * strength;
-      let st = stains.get(i);
-      if (!st) stains.set(i, (st = { base: base[i], hot: hot[i], dark: 0 }));
-      st.dark = Math.min(MAX_STAIN, 1 - (1 - st.dark) * (1 - add));
-      base[i] = darken(st.base, 1 - st.dark);
-      if (st.hot) hot[i] = darken(st.hot, 1 - st.dark);
-    }
-  }
-}
-
-// Puts every stamped pixel back the way the bake left it.
-export function resetStamps(world) {
-  if (!world.stains) return;
-  for (const [i, st] of world.stains) { world.base[i] = st.base; world.hot[i] = st.hot; }
-  world.stains.clear();
-}
+// Road marks (skids, scorches, craters...) are written into the layer by scars.js; stamp and resetStamps live there.
+export { stamp, resetStamps } from './scars.js';

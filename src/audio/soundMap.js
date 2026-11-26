@@ -1,14 +1,20 @@
 import { CAR_STATS } from '../cars/carStats.js';
+import { LOOKS, SOUND_BY_EVENT, lookSounds } from '../render/weapons/index.js';
 
 // Which sound goes with what (ids from docs/audio/sfx-list.md). Pure: audioPlayer.js does the playing.
+// Each weapon's sounds (its shot, its hits, its own events) come from its look (src/render/weapons/<key>.js).
 const NEAR = 6, FAR = 30, FLOOR = 0.15;             // tiles: full volume within NEAR, down to FLOOR at FAR and beyond
-const FIRE = { arc: 'arc_fire', saw: 'saw_fire', harpoon: 'harpoon_fire', mine: 'mine_drop', napalm: 'napalm_drop' };
-const HIT = { saw: 'saw_hit', napalm: 'napalm_burn', fire: 'napalm_burn' };
-const VOICED = new Set(['arc', 'mine', 'bomb', 'ram', 'ball', 'tumble', 'harpoon']); // these hits sound in their own event
+const VOICED = new Set(['bomb', 'ram', 'ball', 'tumble']); // hits that are not weapons' and sound in their own event
 const PICKUP = { turbo: 'crate_turbo', bomb: 'bomb_pick' };
-const PLAIN = { count: 'count_beep', go: 'go_horn', harpoon: 'harpoon_hit', wreck: 'boom_big', fell: 'fall_pit', tumble: 'tumble',
-  launch: 'pad_launch', nitro: 'nitro', ram: 'ram_hit', ball: 'ball_hit', respawn: 'respawn', sawHit: 'saw_hit',
-  sawBounce: 'saw_bounce', sawBreak: 'saw_break', bombPass: 'bomb_pass', bump: 'bump' };
+const PLAIN = { count: 'count_beep', go: 'go_horn', wreck: 'boom_big', fell: 'fall_pit', tumble: 'tumble',
+  launch: 'pad_launch', nitro: 'nitro', ram: 'ram_hit', ball: 'ball_hit', respawn: 'respawn', bombPass: 'bomb_pass', bump: 'bump' };
+
+// A hit by a weapon sounds as its look says (null: its own event already did); anything else is a thud.
+function hitSound(cause) {
+  const own = LOOKS[cause]?.sounds;
+  if (own && own.hit !== undefined) return own.hit;
+  return VOICED.has(cause) ? null : 'bump';
+}
 const ENGINE_OF = { slaghog: 'boneshaker' }; // the boss rides a souped-up Boneshaker
 
 const mine = (e, player) => !!player && (e.car === player || e.target === player || e.a === player || e.b === player);
@@ -18,12 +24,15 @@ function idFor(e, player, race) {
     case 'lap': return e.car === player && e.lap < race.laps ? (e.lap === race.laps - 1 ? 'final_lap' : 'lap') : null;
     case 'finish': return e.car === player ? 'finish_flag' : null;
     case 'empty': return e.car === player ? 'ui_back' : null;
-    case 'fire': return FIRE[e.weapon] ?? null;
-    case 'zap': return e.targets?.length ? 'arc_zap' : 'arc_fizzle';
-    case 'hit': return HIT[e.cause] ?? (VOICED.has(e.cause) ? null : 'bump');
+    case 'fire': return LOOKS[e.weapon]?.sounds.fire ?? null;
+    case 'hit': return hitSound(e.cause);
     case 'explosion': return e.cause === 'bomb' ? 'boom_bomb' : 'boom_small';
     case 'pickup': return PICKUP[e.content?.kind] ?? 'crate_pick';
-    default: return PLAIN[e.type] ?? null;
+    default: {
+      const own = SOUND_BY_EVENT[e.type];
+      if (own) return typeof own === 'function' ? own(e) : own;
+      return PLAIN[e.type] ?? null;
+    }
   }
 }
 
@@ -67,8 +76,8 @@ export function musicFor(mode, trackName) {
 }
 
 // Every id soundsForEvents can return, plus the lava bed: preloaded at race load (a sound's first play only loads it).
-export const RACE_SFX = [...new Set(['final_lap', 'lap', 'finish_flag', 'ui_back', 'arc_zap', 'arc_fizzle', 'bump', 'boom_bomb', 'boom_small',
-  'crate_pick', 'lava_amb', ...Object.values(FIRE), ...Object.values(HIT), ...Object.values(PICKUP), ...Object.values(PLAIN)])];
+export const RACE_SFX = [...new Set(['final_lap', 'lap', 'finish_flag', 'ui_back', 'bump', 'boom_bomb', 'boom_small',
+  'crate_pick', 'lava_amb', ...lookSounds(), ...Object.values(PICKUP), ...Object.values(PLAIN)])];
 
 // The player's engine loop: pitch from speed, a bit louder on the gas, quiet while wrecked or in the pit.
 export function engineMix(car, throttle) {

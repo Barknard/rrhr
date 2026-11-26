@@ -49,6 +49,17 @@ function sidecar() {
   return m.done();
 }
 
+// The frame that joins the bike to the sidecar: two cross tubes and a diagonal brace in the gap between
+// them. Model y 0 is the bike's axis (vehicle y -5), model y 12 is inside the sidecar (vehicle y +7).
+function frame() {
+  const m = builder(28, 13, 12);
+  rod(m, [9, 0, 8], [9, 12, 7], 0.7, DSTEEL);                // rear tube
+  rod(m, [21, 0, 9], [21, 12, 7], 0.7, DSTEEL);              // front tube
+  rod(m, [9, 3, 8], [21, 9, 8], 0.5, CHROME, 'chrome');      // diagonal brace
+  m.box(9, 1, 9, 9, 3, 9, CHROME, 'chrome'); m.box(21, 1, 10, 21, 3, 10, CHROME, 'chrome'); // clamps on the bike
+  return m.done();
+}
+
 // The gunner and a pintle machine gun, pointing along +x (turned by the pose toward the aim).
 function gunner() {
   const m = builder(22, 8, 14);
@@ -64,7 +75,7 @@ function gunner() {
 
 export const hogHitch = {
   key: 'hogHitch',
-  sets: { bike: partSet(bike, LEAN_STEPS), sidecar: partSet(sidecar), gunner: partSet(gunner),
+  sets: { bike: partSet(bike, LEAN_STEPS), sidecar: partSet(sidecar), frame: partSet(frame), gunner: partSet(gunner),
     front: tyre(5, 2), rear: tyre(5.5, 3), car: tyre(4, 2) },
   pose(anim, car, t) {
     const b = bodyOffset(anim, { travel: 0.8, lean: 0.3 });
@@ -75,6 +86,7 @@ export const hogHitch = {
       { set: 'bike', variant: lean, ox: b.ox, oy: -5, oz: Math.max(0, b.oz) },
       { set: 'front', variant: fv, ox: 14, oy: -5, dh: steerAngle(anim) },
       { set: 'rear', variant: rv, ox: -12, oy: -5 },
+      { set: 'frame', ox: 0, oy: 1 + b.oy / 2, oz: Math.max(0, b.oz) },
       { set: 'sidecar', ox: b.ox + 1, oy: 7 + b.oy, oz: b.oz },
       { set: 'car', variant: cv, ox: 2, oy: 11 },
       { set: 'gunner', ox: b.ox + 1, oy: 7 + b.oy, oz: b.oz + 7, dh: aimOffset(anim, car) },

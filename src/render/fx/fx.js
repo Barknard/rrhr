@@ -1,77 +1,15 @@
 import { VOX, Z_SCALE } from '../../core/iso.js';
+import { R, zs, add, cap, sparks, smoke, explosion, rejitter, carZ } from './kit.js';
+import { FX_BY_EVENT, EMIT_BY_ENTITY } from '../weapons/index.js';
+import { markEvent, markVehicle, markEntities } from '../world/marks.js';
 
 // Visual effects state (pure: no DOM). Race events and vehicle states become particles, shock rings,
-// lightning bolts, glows and road stamps (skids, scorches); drawFx.js draws them.
-// Particles live on the grid (x, y in tiles) with z in screen pixels above the ground plane, and
-// `floor` (screen px) where they land. Colours are 0xRRGGBB.
-export const MAX_PARTS = 1500;
+// lightning bolts, glows and road stamps (skids, scorches); drawFx.js draws them. A weapon's own events
+// (a zap, a saw hit...) are turned into effects by its presentation module (src/render/weapons/<key>.js).
+export { MAX_PARTS, boltPath, rejitter } from './kit.js';
 
 export function createFx() {
   return { parts: [], rings: [], bolts: [], glows: [], stamps: [], flash: 0, shake: 0 };
-}
-
-const R = (rng, a, b) => a + rng() * (b - a);
-const zs = z => (Number.isFinite(z) ? z * Z_SCALE : 0);
-function add(fx, p) {
-  p.max ??= p.life;
-  p.floor ??= 0;
-  fx.parts.push(p);
-}
-function cap(fx) { if (fx.parts.length > MAX_PARTS) fx.parts.splice(0, fx.parts.length - MAX_PARTS); }
-
-function sparks(fx, x, y, z, n, rng, { speed = 5, up = 50, blue = false, color } = {}) {
-  for (let k = 0; k < n; k++) {
-    const a = R(rng, 0, 2 * Math.PI), sp = R(rng, speed * 0.4, speed);
-    add(fx, { kind: 'spark', x, y, z: z + R(rng, 2, 10), floor: z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: R(rng, up * 0.2, up), life: R(rng, 0.2, 0.55), max: 0.55, blue, color });
-  }
-}
-function smoke(fx, x, y, z, n, rng, { r0 = 4, r1 = 14, life = 2.6, color = 0x2a2328, lit = 0x4a3e44, delay = 0, spread = 0.5, rise = 12 } = {}) {
-  for (let k = 0; k < n; k++) {
-    const l = R(rng, life * 0.7, life);
-    add(fx, { kind: 'smoke', delay: delay ? R(rng, delay * 0.3, delay) : 0, x: x + R(rng, -spread, spread), y: y + R(rng, -spread, spread), z: z + R(rng, 2, 14), vx: R(rng, -0.3, 0.3) + 0.2, vy: R(rng, -0.3, 0.3) - 0.1, vz: R(rng, rise * 0.5, rise), life: l, max: l, r0: R(rng, r0 * 0.7, r0), r1: R(rng, r1 * 0.75, r1), color, lit });
-  }
-}
-
-// The full layered explosion: flash, fireball cooling white→yellow→red→smoke, shock ring, bouncing
-// debris (some glowing), sparks, lingering smoke, embers left on the ground and a scorch mark.
-function explosion(fx, x, y, zSim, s, rng, debrisColor) {
-  const z = zs(zSim);
-  fx.flash = Math.max(fx.flash, 0.07);
-  fx.shake = Math.max(fx.shake, 7 * s);
-  fx.rings.push({ x, y, z, age: 0, life: 0.38, size: s });
-  for (let k = 0; k < 18 * s; k++) {
-    const life = R(rng, 0.55, 0.95);
-    add(fx, { kind: 'fire', x: x + R(rng, -0.4, 0.4) * s, y: y + R(rng, -0.4, 0.4) * s, z: z + R(rng, 3, 16), floor: z, vx: R(rng, -1.2, 1.2), vy: R(rng, -1.2, 1.2), vz: R(rng, 8, 38), life, max: life, r0: R(rng, 4, 8) * s, r1: R(rng, 10, 16) * s });
-  }
-  for (let k = 0; k < 16 * s; k++) {
-    const a = R(rng, 0, 2 * Math.PI), sp = R(rng, 1.5, 5.5) * s, glow = rng() < 0.4;
-    add(fx, { kind: 'debris', x, y, z: z + R(rng, 4, 10), floor: z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, vz: R(rng, 50, 110), life: R(rng, 1.4, 2.2), max: 2.2, glow, size: rng() < 0.5 ? 2 : 3, color: debrisColor && rng() < 0.5 ? debrisColor : undefined });
-  }
-  sparks(fx, x, y, z, 30 * s, rng, { speed: 9 * s, up: 70 });
-  smoke(fx, x, y, z, 12 * s, rng, { delay: 0.5, r0: 6 * s, r1: 18 * s, life: 3.4 });
-  for (let k = 0; k < 14 * s; k++) add(fx, { kind: 'glowdot', x: x + R(rng, -0.9, 0.9) * s, y: y + R(rng, -0.9, 0.9) * s, z, floor: z, vx: 0, vy: 0, vz: 0, life: R(rng, 1.5, 3.5), max: 3.5 });
-  fx.stamps.push({ x, y, z: zSim ?? 0, r: 32 * s, type: 'scorch', strength: 1 });
-}
-
-// Perpendicular offsets (as a fraction of the length) along a jagged line, by midpoint displacement:
-// 2^n + 1 points from [0, 0] to [1, 0].
-export function boltPath(n, rng) {
-  let pts = [[0, 0], [1, 0]];
-  for (let d = 0; d < n; d++) {
-    const next = [];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [ta, oa] = pts[i], [tb, ob] = pts[i + 1];
-      next.push(pts[i], [(ta + tb) / 2, (oa + ob) / 2 + (rng() - 0.5) * (tb - ta) * 0.7]);
-    }
-    next.push(pts[pts.length - 1]);
-    pts = next;
-  }
-  return pts;
-}
-// (Re)builds a bolt's jagged shape: main path plus one to three branches. Called again every 1/20 s.
-export function rejitter(bolt, rng) {
-  bolt.path = boltPath(5, rng);
-  bolt.branches = Array.from({ length: 1 + Math.floor(rng() * 3) }, () => ({ path: boltPath(4, rng), at: R(rng, 0.25, 0.8), dir: R(rng, -0.9, 0.9) }));
 }
 
 // A car dunked in the lava: a crown of glowing blobs thrown up and falling back, a flare of fire, popping
@@ -89,29 +27,16 @@ function lavaSplash(fx, x, y, rng, delay = 0) {
   smoke(fx, x, y, 0, 6, rng, { delay: delay + 0.3, r0: 4, r1: 13, life: 2, color: 0x3a2a2a, lit: 0x7a4a3a, spread: 0.4, rise: 10 });
 }
 
-const carZ = c => zs(c.z);
 const behind = (c, d) => [c.x - Math.cos(c.heading) * d, c.y - Math.sin(c.heading) * d];
 
 export function absorbEvents(fx, events, rng = Math.random) {
   for (const e of events) {
+    markEvent(fx, e); // what it leaves on the track (world/marks.js)
+    const own = FX_BY_EVENT[e.type];
+    if (own) { own(fx, e, rng); continue; }
     switch (e.type) {
-      case 'zap': {
-        const bolt = { points: e.points.map(p => [...p]), age: 0, life: 0.35 };
-        rejitter(bolt, rng);
-        fx.bolts.push(bolt);
-        for (const t of e.targets ?? []) sparks(fx, t.x, t.y, carZ(t), 14, rng, { blue: true, speed: 5 });
-        if (!(e.targets ?? []).length) { const p = e.points[e.points.length - 1]; sparks(fx, p[0], p[1], zs(p[2] - 6), 8, rng, { blue: true }); }
-        break;
-      }
       case 'explosion': explosion(fx, e.x, e.y, e.z, 1, rng); break;
-      case 'wreck': explosion(fx, e.x, e.y, e.z, 1.4, rng, e.car?.color ? parseInt(e.car.color.slice(1), 16) : undefined); break;
-      case 'sawBounce': sparks(fx, e.x, e.y, zs(e.z), 8, rng, { speed: 4, up: 40 }); break;
-      case 'sawHit': sparks(fx, e.x, e.y, zs(e.z), 18, rng, { speed: 6, color: 0xff3b5c }); sparks(fx, e.x, e.y, zs(e.z), 10, rng); fx.shake = Math.max(fx.shake, 3); break;
-      case 'sawBreak': sparks(fx, e.x, e.y, zs(e.z), 10, rng, { speed: 3 }); break;
-      case 'harpoon':
-        fx.bolts.push({ rope: true, a: e.car, b: e.target, age: 0, life: 0.3 });
-        sparks(fx, e.target.x, e.target.y, carZ(e.target), 10, rng);
-        break;
+      case 'wreck': explosion(fx, e.x, e.y, e.z, 1.4, rng, e.car?.color ? parseInt(e.car.color.slice(1), 16) : undefined, 22); break;
       case 'pickup': fx.rings.push({ x: e.car.x, y: e.car.y, z: carZ(e.car), age: 0, life: 0.4, size: 0.35, color: 0xffe14a }); break;
       case 'launch':
         sparks(fx, e.car.x, e.car.y, carZ(e.car), 16, rng, { blue: true, speed: 3, up: 40 });
@@ -152,10 +77,20 @@ export function absorbEvents(fx, events, rng = Math.random) {
   cap(fx);
 }
 
+// Per-frame effects from the weapons' things on the track (a rocket's smoke trail), as each look says.
+export function emitEntities(fx, entities, dt, rng = Math.random) {
+  for (const e of entities) EMIT_BY_ENTITY[e.type]?.(fx, e, dt, rng);
+  markEntities(fx, entities);
+  cap(fx);
+}
+
 // Per-frame effects from one vehicle: tyre smoke and skids when sliding, exhaust pops on a lift,
 // sparks when scraping a wall, and the rig's own extras (jets, spray, dust, glows).
+// The heading a car is drawn at (anim.js eases a harpoon spin round): exhausts and skids come from where it is drawn.
+const shownHeading = (car, anim) => (Number.isFinite(anim?.drawH) && anim.prevH !== null ? anim.drawH : car.heading);
+
 export function emitVehicle(fx, car, anim, rig, dt, rng = Math.random) {
-  const c = Math.cos(car.heading), s = Math.sin(car.heading), z = carZ(car);
+  const h = shownHeading(car, anim), c = Math.cos(h), s = Math.sin(h), z = carZ(car);
   const at = (ox, oy) => [car.x + (ox * c - oy * s) / VOX, car.y + (ox * s + oy * c) / VOX];
   if (car.grounded && anim.slip > 2.2) {
     for (const side of [-1, 1]) {
@@ -175,6 +110,7 @@ export function emitVehicle(fx, car, anim, rig, dt, rng = Math.random) {
     const [x, y] = at(-17, rng() < 0.5 ? -5.5 : 5.5);
     smoke(fx, x, y, z + 6, 1, rng, { r0: 1.5, r1: 4, life: 0.9, color: 0x2a2630, lit: 0x4a4450, spread: 0.02, rise: 14 });
   }
+  markVehicle(fx, car, anim, dt);
   if (anim.scrape > 1.5) {
     const side = anim.vL >= 0 ? 1 : -1, [x, y] = at(0, side * 10);
     sparks(fx, x, y, z, Math.min(5, Math.ceil(anim.scrape * 0.8)), rng, { speed: 3, up: 45 });
@@ -191,6 +127,58 @@ export function emitVehicle(fx, car, anim, rig, dt, rng = Math.random) {
       for (let k = 0; k < Math.round(3 * (e.amount ?? 1)); k++) add(fx, { kind: 'spark', x: x + R(rng, -0.3, 0.3), y: y + R(rng, -0.3, 0.3), z: ez, floor: z, vx: -c * 2 + R(rng, -1, 1), vy: -s * 2 + R(rng, -1, 1), vz: R(rng, 15, 40), life: 0.4, color: 0xbfe6ff });
     } else if (e.kind === 'dust') smoke(fx, x, y, ez, 2, rng, { r0: 2, r1: 6, life: 0.8, color: 0x5a5060, lit: 0x7a7080, spread: 0.1, rise: 5 });
     else if (e.kind === 'shimmer') { if (rng() < 0.4) add(fx, { kind: 'shimmer', x, y, z: ez, floor: 0, vx: -c, vy: -s, vz: 4, life: 0.3, r: R(rng, 3, 6) }); }
+  }
+  cap(fx);
+}
+
+// Per-frame effects from how a car is doing (anim.js), for every car including wrecks: a puff of dust where it
+// touches down (and sparks when it lands hard), the damage smoke by armour stage (cars/damage/stages.js) and the burnt
+// hulk's smoke and fire while it is wrecked. The smoke is what tells a racer the stage at game size (the char is small):
+//   stage 1  a thin pale grey wisp rising straight up off the engine (not the dark, low tailpipe puffs of the exhaust)
+//   stage 2  a dark smoke trail, thicker
+//   stage 3  flames licking out of the engine, thick black smoke, sparks and embers
+// It rises from rig.damageVent (cars/damage/<key>.js `engine`, at the top of the body there; set by the bake), else
+// from a default engine end at the tail.
+export const HARD_LANDING = 40; // px/s down
+const ENGINE = { ox: -13, oy: 0, oz: 9 };
+// per second: smoke, fire, sparks (bursts of 2), embers; the smoke's look
+export const DAMAGE_FX = [
+  null,
+  { smoke: 12, fire: 0, sparks: 0, embers: 0, r0: 1.2, r1: 4.5, life: 1.0, rise: 22, color: 0x9a94a0, lit: 0xc8c2cc },
+  { smoke: 18, fire: 0, sparks: 0, embers: 0, r0: 2.5, r1: 9, life: 1.5, rise: 16, color: 0x141014, lit: 0x5a4c52 },
+  { smoke: 18, fire: 16, sparks: 4, embers: 5, r0: 3, r1: 11, life: 1.3, rise: 16, color: 0x0c080a, lit: 0x4a3a3e },
+];
+const count = (perSec, dt, rng) => { const k = perSec * dt; return Math.floor(k) + (rng() < k % 1 ? 1 : 0); };
+export function emitCarFx(fx, car, anim, rig, dt, rng = Math.random) {
+  if (car.fallen || car.flying) return;
+  const h = shownHeading(car, anim), c = Math.cos(h), s = Math.sin(h), z = carZ(car);
+  const at = (ox, oy) => [car.x + (ox * c - oy * s) / VOX, car.y + (ox * s + oy * c) / VOX];
+  if (anim.landed > 12 && !anim.hulk) {
+    const n = 3 + Math.round(anim.landed / 10);
+    for (let k = 0; k < n; k++) {
+      const [x, y] = at(R(rng, -14, 14), rng() < 0.5 ? -9 : 9);
+      smoke(fx, x, y, z - 2, 1, rng, { r0: 2, r1: 6 + anim.landed / 10, life: 0.8, color: 0x5e5664, lit: 0x8a8090, spread: 0.08, rise: 4 });
+    }
+    if (anim.landed >= HARD_LANDING) sparks(fx, car.x, car.y, z, 10, rng, { speed: 4, up: 40 });
+  }
+  if (anim.hulk) {
+    const zz = z - (anim.hulkDz ?? 0) * Z_SCALE;
+    if (rng() < dt * 10) smoke(fx, car.x + R(rng, -0.15, 0.15), car.y + R(rng, -0.15, 0.15), zz + 12, 1, rng, { r0: 2, r1: 9, life: 1.6, color: 0x1c181c, lit: 0x3a2e30, spread: 0.05, rise: 20 });
+    if (rng() < dt * 8) add(fx, { kind: 'flame', x: car.x + R(rng, -0.2, 0.2), y: car.y + R(rng, -0.2, 0.2), z: zz + 6, floor: zz, vx: 0, vy: 0, vz: R(rng, 8, 20), life: 0.2, r: R(rng, 1.5, 2.8) });
+    if (rng() < dt * 3) add(fx, { kind: 'ember', x: car.x + R(rng, -0.3, 0.3), y: car.y + R(rng, -0.3, 0.3), z: zz + 4, floor: zz, vx: R(rng, -0.3, 0.3), vy: R(rng, -0.3, 0.3), vz: R(rng, 14, 30), life: R(rng, 0.6, 1.1), sway: R(rng, 0, 6) });
+  } else if (anim.damage > 0) {
+    const vent = rig?.damageVent ?? ENGINE, [x, y] = at(vent.ox, vent.oy), f = DAMAGE_FX[Math.min(3, anim.damage)], ez = z + vent.oz;
+    for (let k = count(f.smoke, dt, rng); k-- > 0;) {
+      const life = R(rng, f.life * 0.75, f.life);
+      add(fx, { kind: 'smoke', x: x + R(rng, -0.04, 0.04), y: y + R(rng, -0.04, 0.04), z: ez + R(rng, 0, 2), vx: R(rng, -0.12, 0.12), vy: R(rng, -0.12, 0.12),
+        vz: R(rng, f.rise * 0.7, f.rise), life, max: life, r0: R(rng, f.r0 * 0.8, f.r0), r1: R(rng, f.r1 * 0.8, f.r1), color: f.color, lit: f.lit });
+    }
+    for (let k = count(f.fire, dt, rng); k-- > 0;) {
+      const life = R(rng, 0.22, 0.38);
+      add(fx, { kind: 'fire', x: x + R(rng, -0.05, 0.05), y: y + R(rng, -0.05, 0.05), z: ez + R(rng, -2, 1), floor: z, vx: -c * 0.6 + R(rng, -0.3, 0.3), vy: -s * 0.6 + R(rng, -0.3, 0.3), vz: R(rng, 14, 28), life, max: life, r0: R(rng, 1.5, 2.5), r1: R(rng, 3.5, 5.5) });
+    }
+    if (count(f.sparks, dt, rng)) sparks(fx, x, y, ez - 4, 2, rng, { speed: 2.5, up: 35 });
+    for (let k = count(f.embers, dt, rng); k-- > 0;) add(fx, { kind: 'ember', x, y, z: ez + 2, floor: 0, vx: R(rng, -0.4, 0.4), vy: R(rng, -0.4, 0.4), vz: R(rng, 20, 40), life: R(rng, 0.5, 1.0), sway: R(rng, 0, 6) });
   }
   cap(fx);
 }

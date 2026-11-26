@@ -66,6 +66,7 @@ function turret() {
 
 export const gravedigger = {
   key: 'gravedigger',
+  tilt: { body: 'hull', pz: 5, unsprung: ['track'] }, // body pitch variants (tilt.js)
   sets: { hull: partSet(hull), track: partSet(track, TRACK_PHASES), turret: partSet(turret) },
   pose(anim, car, t) {
     const b = bodyOffset(anim, { travel: 0.3, lean: 0.4 });

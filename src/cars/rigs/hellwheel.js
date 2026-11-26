@@ -31,7 +31,7 @@ function ringModel(phase, blur) {
 
 // The pod is wider than the tyre, so it shows on both sides of the wheel like a pair of pontoons.
 function podModel(v) {
-  const W = 13, m = builder(22, W, 22);
+  const W = 13, m = builder(34, W, 22);
   const cz = 11, mid = (W - 1) / 2;
   for (let x = 3; x <= 18; x++) {
     const k = (x - 3) / 15, r = Math.round(4.6 * Math.sqrt(Math.max(0, 1 - Math.pow(k * 2 - 1, 2))) + 0.8);
@@ -46,8 +46,11 @@ function podModel(v) {
   }
   for (let x = 9; x <= 15; x++) for (let y = 3; y <= W - 4; y++) m.set(x, y, cz + 5, GLASS, 'glass'); // canopy
   m.box(8, 3, cz + 6, 8, W - 4, cz + 6, BLK);
-  rod(m, [17, mid, cz - 1], [21, mid, cz - 1], 1, CHROME, 'chrome'); // nose cannon
-  m.set(21, mid, cz - 1, BLK);
+  // The nose cannon pokes out past the tyre (the tyre's edge is 12 voxels from the pivot) and ends in a
+  // bright lamp, so the nose reads at 1x from every heading, head-on included.
+  rod(m, [17, mid, cz - 1], [27, mid, cz - 1], 1, CHROME, 'chrome');
+  m.box(24, mid - 1, cz - 2, 25, mid + 1, cz, RED);                    // red band
+  m.box(28, mid - 1, cz - 2, 30, mid + 1, cz, 0xfff2b8, 'emit');       // the lamp
   for (const y of [1, W - 2]) m.set(18, y, cz, 0xfff2b8, 'emit'); // headlamps on the pontoon fronts
   for (const y of [1, W - 2]) m.set(3, y, cz, 0xff2440, 'emit');
   rod(m, [3, mid, cz + 2], [1, mid, cz + 6], 0.6, BLK); // tail fin
@@ -59,7 +62,9 @@ export const hellwheel = {
   key: 'hellwheel',
   sets: { ring: spinner(ringModel, (2 * Math.PI) / 15), pod: partSet(podModel, 7) },
   pose(anim, car, t) {
-    const swing = Math.max(0, Math.min(6, Math.round(3 + anim.swing * 4 + anim.pitch * 0.3)));
+    // Braking: swing > 0 and pitch < 0. Throttle: the reverse. They used to cancel; now they add, so the
+    // pod visibly hangs forward under braking and lags back under throttle (2 to 3 steps either way).
+    const swing = Math.max(0, Math.min(6, Math.round(3 + anim.swing * 5 - anim.pitch * 0.5)));
     const bob = Math.round(anim.bob * 0.6);
     return [
       { set: 'ring', variant: spinVariant(anim.roll / RING_R, anim.rate / RING_R, (2 * Math.PI) / 15, t), ox: 0, oy: 0, oz: 0 },

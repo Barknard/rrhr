@@ -4,10 +4,11 @@ import { createPredictor, interpolate, INTERP_DELAY } from './predict.js';
 import { realClock } from './transport.js';
 import { CAR_KEYS } from '../cars/carStats.js';
 import { DRIVER_KEYS } from '../drivers/drivers.js';
+import { loadoutChoices, DEFAULT_LOADOUT } from '../combat/weapons.js';
 
 // The host is a friend, but its messages still come off the network: anything outside the real roster (or a
 // prototype key like 'constructor') would crash the guest's game, so a bad start is refused and a bad snapshot dropped.
-const FORWARD = ['arc', 'saw', 'harpoon'], DROP = ['mine', 'napalm'];
+const FORWARD = loadoutChoices('forward'), DROP = loadoutChoices('drop');
 const validEntrant = e => e && typeof e === 'object' && CAR_KEYS.includes(e.key) && DRIVER_KEYS.includes(e.driver)
   && FORWARD.includes(e.loadout?.forward) && DROP.includes(e.loadout?.drop) && typeof (e.name ?? '') === 'string';
 const validStart = m => Array.isArray(m.entrants) && m.entrants.length >= 1 && m.entrants.length <= 4 && m.entrants.every(validEntrant)
@@ -27,11 +28,11 @@ const refsOk = (v, n, depth = 0) => {
 const validSnap = (s, view) => s && Array.isArray(s.cars) && s.cars.length === view.cars.length && s.cars.every(validCar)
   && Array.isArray(s.entities) && Array.isArray(s.events) && Array.isArray(s.crates) && Array.isArray(s.finishOrder)
   && s.finishOrder.every(id => Number.isInteger(id) && id >= 0 && id < view.cars.length) && Number.isFinite(s.time)
-  && refsOk(s.events, view.cars.length) && refsOk(s.entities, view.cars.length);
+  && refsOk(s.events, view.cars.length) && refsOk(s.entities, view.cars.length) && s.cars.every(c => refsOk(c.st, view.cars.length));
 const cleanSeat = s => ({
   name: String(s.name ?? '').slice(0, 12), playerId: String(s.playerId ?? '').slice(0, 40),
   driver: DRIVER_KEYS.includes(s.driver) ? s.driver : null, vehicle: CAR_KEYS.includes(s.vehicle) ? s.vehicle : null,
-  loadout: { forward: FORWARD.includes(s.loadout?.forward) ? s.loadout.forward : 'arc', drop: DROP.includes(s.loadout?.drop) ? s.loadout.drop : 'mine' },
+  loadout: { forward: FORWARD.includes(s.loadout?.forward) ? s.loadout.forward : DEFAULT_LOADOUT.forward, drop: DROP.includes(s.loadout?.drop) ? s.loadout.drop : DEFAULT_LOADOUT.drop },
   ready: !!s.ready, connected: s.connected !== false, host: !!s.host,
 });
 
@@ -60,7 +61,7 @@ export function createGuestSession({ peer, track, playerId, name, clock = realCl
       const mine = g.seat >= 0 ? v.cars[g.seat] : null;
       if (mine && v.phase === 'racing') {
         const packet = sender.packet(keys);
-        peer.send({ t: 'input', ...packet });
+        peer.send({ t: 'input', ...packet, sc: v.scars?.craters.length ?? 0 }); // sc: the craters it has (the host resends any lost)
         g.predictor.input(packet, dt);
       }
       const quiet = (clock.now - (g.lastSnap?.at ?? startedAt)) / 1000;
@@ -124,7 +125,8 @@ export function createGuestSession({ peer, track, playerId, name, clock = realCl
         g.lastSnap = { time: s.time, at: clock.now };
         if (g.seat >= 0) {
           const c = s.cars[g.seat];
-          g.predictor.reconcile({ x: c.x, y: c.y, z: c.z, vx: c.vx, vy: c.vy, vz: c.vz, heading: c.h, grounded: c.g, fallen: c.f, flying: !!c.fly, wrecked: c.w, boostTimer: c.boost }, msg.ack);
+          g.predictor.reconcile({ x: c.x, y: c.y, z: c.z, vx: c.vx, vy: c.vy, vz: c.vz, heading: c.h, grounded: c.g, fallen: c.f, flying: !!c.fly, wrecked: c.w, boostTimer: c.boost,
+            status: g.view.cars[g.seat].status, time: s.time }, msg.ack); // status: decoded by applySnapshot just above
         }
         if (Array.isArray(msg.captions)) g.captions.push(...msg.captions.filter(c => typeof c === 'string').map(c => c.slice(0, 300)));
         place();

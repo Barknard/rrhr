@@ -10,10 +10,19 @@ const CATCHUP_SPEED = 1.06;
 const CATCHUP_NITRO_EVERY = 12;      // s: trailing cars regain a nitro charge this often
 const KILL_CREDIT_WINDOW = 3;        // s: knocking someone into the pit still counts as yours
 
+// A car's own full load: the stock charges plus any it bought in the series store (car.stats.extraForward,
+// extraDrop, extraNitro: economy.js upgradedStats). Everything that fills or tops up charges or nitro (the start,
+// the lap refill, a turbo crate, catch-up, Mama's skill) fills to these, so a bought extra is never taken away.
+// With nothing bought they are exactly CHARGES and NITRO_MAX.
+export const fullCharges = car => ({ forward: CHARGES.forward + (car.stats.extraForward ?? 0), drop: CHARGES.drop + (car.stats.extraDrop ?? 0) });
+export const nitroMax = car => NITRO_MAX + (car.stats.extraNitro ?? 0);
+// One more nitro, up to the car's own maximum; never takes any away.
+export const addNitro = car => { car.nitro = Math.max(car.nitro, Math.min(nitroMax(car), car.nitro + 1)); };
+
 export function initCombatCar(car) {
   Object.assign(car, {
     maxArmor: car.stats.armor, armor: car.stats.armor, wrecked: false, wreckTimer: 0,
-    charges: { ...CHARGES }, nitro: NITRO_MAX, boostTimer: 0, catchupTimer: 0,
+    charges: fullCharges(car), nitro: nitroMax(car), boostTimer: 0, catchupTimer: 0,
     lastHitBy: null, lastHitTime: -99, wasFallen: false, wasFlying: false,
   });
 }
@@ -32,8 +41,13 @@ function wreck(race, car, attacker, cause) {
 // After a respawn (from a wreck or out of a pit) a car can't be hurt for a moment: no landing on a mine.
 export const SPAWN_SAFE = 1.5; // s
 
+// race.onDamage: functions (race, victim, amount, attacker, cause) -> amount, run in order on every hit before it
+// lands (a shield returns 0 to stop it). Weapons add theirs in their install hook.
 export function applyDamage(race, victim, amount, attacker, cause) {
   if (victim.wrecked || victim.fallen || victim.flying || amount <= 0 || race.time < (victim.safeUntil ?? -1)) return;
+  const guards = race.onDamage;
+  if (guards) for (let i = 0; i < guards.length && amount > 0; i++) amount = guards[i](race, victim, amount, attacker, cause);
+  if (!(amount > 0)) return;
   victim.armor -= amount;
   if (attacker && attacker !== victim) { victim.lastHitBy = attacker; victim.lastHitTime = race.time; }
   if (amount >= 1) race.events.push({ type: 'hit', car: victim, attacker, amount, cause });
@@ -41,8 +55,8 @@ export function applyDamage(race, victim, amount, attacker, cause) {
 }
 
 export function refillOnLap(race, car) {
-  car.charges = { ...CHARGES };
-  car.nitro = NITRO_MAX;
+  car.charges = fullCharges(car);
+  car.nitro = nitroMax(car);
 }
 
 // Race system: wreck timers, nitro, catch-up, pit-fall kill credit, fly-offs.
@@ -74,7 +88,7 @@ export const combatSystem = {
       car.accelMul = boosting ? NITRO_ACCEL : 1;
       if (behind) {
         car.catchupTimer += dt;
-        if (car.catchupTimer >= CATCHUP_NITRO_EVERY) { car.catchupTimer = 0; car.nitro = Math.min(NITRO_MAX, car.nitro + 1); }
+        if (car.catchupTimer >= CATCHUP_NITRO_EVERY) { car.catchupTimer = 0; addNitro(car); }
       } else {
         car.catchupTimer = 0;
       }

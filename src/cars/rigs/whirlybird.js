@@ -28,29 +28,47 @@ function body() {
   return m.done();
 }
 
-// variant 0: two blades along x; variant 1: the blurred disc
+// variant 0: two blades along x; variant 1: the spinning blur, drawn once at heading 0 and never turned.
+// The blur is a thin dotted rim plus two curved streaks and is mostly see-through: a solid disc hid the
+// whole car from above, and spinning it through the baked headings made its dither shimmer.
 function rotor(v) {
   const s = 2 * ROTOR_R + 1, m = builder(s, s, 2);
   for (let x = 0; x < s; x++) for (let y = 0; y < s; y++) {
     const dx = x - ROTOR_R, dy = y - ROTOR_R, d = Math.hypot(dx, dy);
-    if (v === 0 ? Math.abs(dy) <= 1 && d <= ROTOR_R : d <= ROTOR_R && (d > ROTOR_R - 1.2 || (x + y) % 3 === 0)) {
-      m.set(x, y, 0, v === 0 ? (Math.abs(dx) > ROTOR_R - 3 ? RED : WHT) : 0x9aa0aa);
+    if (v === 0) {
+      if (Math.abs(dy) <= 1 && d <= ROTOR_R) m.set(x, y, 0, Math.abs(dx) > ROTOR_R - 3 ? RED : WHT);
+      continue;
     }
+    const ang = Math.atan2(dy, dx), turn = ((ang / (2 * Math.PI)) % 1 + 1) % 1;
+    if (d > ROTOR_R - 0.6 && d <= ROTOR_R + 0.3) { if (Math.floor(turn * 24) % 4 !== 0) m.set(x, y, 0, 0xc8ced8); continue; }
+    if (d < 6 || d > ROTOR_R - 2.5) continue;
+    // two streaks (one per blade) curving back with the radius, like a blade's motion trail
+    const off = (((turn - (d / ROTOR_R) * 0.18) % 0.5) + 0.5) % 0.5;
+    if (Math.min(off, 0.5 - off) * d * 2 * Math.PI < 0.5) m.set(x, y, 0, 0x9aa0aa);
   }
   return m.done();
 }
 
+// The rotor shows blades until it is clearly fast, and blur until it is clearly slow again, so a speed
+// hovering around the switch point cannot flicker between the two. `state` remembers the last answer.
+export function rotorBlur(state, rate) {
+  state.blur = rate > (state.blur ? BLUR_RATE - 3 : BLUR_RATE);
+  return state.blur;
+}
+
 export const whirlybird = {
   key: 'whirlybird',
+  tilt: { body: 'body', pz: 6, unsprung: ['rear', 'front'] }, // body pitch variants (tilt.js)
   sets: { body: partSet(body), rotor: partSet(rotor, 2), prop: fan(5, 3, { cage: 0 }), rear: tyre(3.5, 3), front: tyre(3, 2) },
   pose(anim, car, t) {
     const b = bodyOffset(anim, { travel: 0.8 });
     const rate = 5 + Math.abs(anim.vF) * 2 + (anim.airborne ? 12 : 0);
     const propRate = 8 + Math.max(0, anim.throttle) * 30;
     const rv = wheelVariant(anim, 3.5, t), fv = wheelVariant(anim, 3, t);
+    const blur = rotorBlur(anim.rotor ?? (anim.rotor = { blur: false }), rate);
     return [
       { set: 'body', ...b },
-      { set: 'rotor', variant: rate > BLUR_RATE ? 1 : 0, ox: b.ox + 2, oy: b.oy, oz: b.oz + 29, dh: t * rate },
+      { set: 'rotor', variant: blur ? 1 : 0, ox: b.ox + 2, oy: b.oy, oz: b.oz + 29, dh: blur ? 0 : t * rate },
       { set: 'prop', variant: spinVariant(t * propRate, propRate, (2 * Math.PI) / 3, t), ox: b.ox - 20, oy: b.oy, oz: b.oz + 3 },
       { set: 'rear', variant: rv, ox: -2, oy: -7 }, { set: 'rear', variant: rv, ox: -2, oy: 7 },
       { set: 'front', variant: fv, ox: 14, oy: 0, dh: steerAngle(anim) },

@@ -50,6 +50,7 @@ function coffin(v) {
 
 export const lastRide = {
   key: 'lastRide',
+  tilt: { body: 'body', pz: 6, unsprung: ['rear', 'front'] }, // body pitch variants (tilt.js)
   sets: { body: partSet(body), coffin: partSet(coffin, 2), rear: tyre(6, 5, { rim: 0xd8a840 }), front: tyre(4.5, 3) },
   pose(anim, car, t) {
     const b = bodyOffset(anim);

@@ -1,12 +1,10 @@
-import { WEAPONS } from '../combat/weapons.js';
+import { WEAPONS, armed } from '../combat/weapons.js';
 import { FLYOFF_SPEED } from '../physics/carPhysics.js';
 
 // Computer drivers: follow a racing line in their own lane, brake for sharp corners,
 // shoot at cars ahead, drop on cars behind, use nitro on straights, back out when stuck.
-// Good enough to fight for position; no cheating (same physics and rules as players).
-const FIRE_RANGE = { arc: 6.5, saw: 10, harpoon: 8.5 };
-const FIRE_CONE = { arc: Math.cos(0.45), saw: Math.cos(0.22), harpoon: Math.cos(0.2) };
-const DROP_RANGE = 3.2;
+// Good enough to fight for position; no cheating (same physics and rules as players). When to use each weapon
+// is the weapon's own ai hint (src/combat/weapons/registry.js), read here.
 const FLYOFF_CAUTION = 0.65; // brake when the predicted into-wall speed at the next corner passes this share of FLYOFF_SPEED
 const CPU_BRAKE = 0.6;      // the share of the brakes a CPU uses for corners
 const TURN_CREDIT = 0.5;    // share of its turn rate a car is counted on to have turned by the time it gets there
@@ -51,10 +49,25 @@ function brain(race, car) {
   return car.ai;
 }
 
-function seen(car, other, range, cone) {
+function seen(car, other, range, cone, heading = car.heading) {
   const dx = other.x - car.x, dy = other.y - car.y, d = Math.hypot(dx, dy);
   if (d > range || d < 1e-6 || Math.abs(other.z - car.z) > 16) return false;
-  return (dx * Math.cos(car.heading) + dy * Math.sin(car.heading)) / d >= cone;
+  return (dx * Math.cos(heading) + dy * Math.sin(heading)) / d >= cone;
+}
+
+// Would the CPU like to use a weapon with this ai hint right now?
+function wanted(race, car, ai) {
+  switch (ai.use) {
+    case 'now': return true;
+    case 'ahead': case 'behind': {
+      const heading = ai.use === 'ahead' ? car.heading : car.heading + Math.PI;
+      for (const c of race.cars) if (c !== car && alive(c) && seen(car, c, ai.range, ai.cos, heading)) return true;
+      return false;
+    }
+    case 'leading': for (const c of race.cars) { if (c !== car && c.dist > car.dist) return false; } return true;
+    case 'chasing': for (const c of race.cars) { if (c !== car && alive(c) && c.dist > car.dist) return true; } return false;
+    default: return false;
+  }
 }
 
 export function cpuInput(race, car, dt) {
@@ -106,16 +119,15 @@ export function cpuInput(race, car, dt) {
   if (ai.stuck > 1.0) { ai.reverse = 0.7; ai.stuck = 0; }
   if (ai.reverse > 0) { ai.reverse -= dt; out.throttle = -1; out.steer = -Math.sign(err || 1); }
 
-  // weapons: a short reaction delay once a target lines up, one press per shot
-  const fwdWeapon = car.bonus && WEAPONS[car.bonus.weapon].slot === 'forward' ? car.bonus.weapon : car.loadout.forward;
-  const canFire = (car.bonus && WEAPONS[car.bonus.weapon].slot === 'forward') || car.charges.forward > 0;
-  const lined = canFire && race.cars.some(c => c !== car && alive(c) && seen(car, c, FIRE_RANGE[fwdWeapon], FIRE_CONE[fwdWeapon]));
+  // weapons (a crate bonus first): a short reaction delay once a target lines up, one press per shot
+  const gun = armed(car, 'forward');
+  const lined = !!gun && wanted(race, car, WEAPONS[gun].ai);
   if (lined) { ai.aimTimer += dt; if (ai.aimTimer > 0.25 + race.rng() * 0.3 && !ai.last.fire) { out.fire = true; ai.aimTimer = 0; } } else ai.aimTimer = 0;
 
-  const canDrop = (car.bonus && WEAPONS[car.bonus.weapon].slot === 'drop') || car.charges.drop > 0;
-  const tail = race.cars.some(c => c !== car && alive(c) && seen({ ...car, heading: car.heading + Math.PI }, c, DROP_RANGE, 0.5));
+  const drop = armed(car, 'drop');
+  const tail = !!drop && wanted(race, car, WEAPONS[drop].ai);
   ai.dropTimer -= dt;
-  if (canDrop && tail && ai.dropTimer <= 0 && !ai.last.drop) { out.drop = true; ai.dropTimer = 1.5; }
+  if (tail && ai.dropTimer <= 0 && !ai.last.drop) { out.drop = true; ai.dropTimer = 1.5; }
 
   // nitro on straights
   ai.nitroTimer -= dt;

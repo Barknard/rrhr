@@ -24,3 +24,27 @@ export function softKeys(screen) {
   keys.push({ k: 'BACK', ...back });
   return keys;
 }
+
+// The cursor for a pad: the key to start on (A), and the key a direction leads to. Geometry decides, so it
+// follows whatever the rows look like: left/right walk along the row (and wrap round it), up/down go to the
+// nearest row that way, then the nearest key across. BACK, top left, is one up from the first row.
+export const startKey = screen => Math.max(0, softKeys(screen).findIndex(k => k.k === 'A'));
+
+export function moveKey(screen, idx, dir) {
+  const keys = softKeys(screen), me = keys[idx];
+  if (!me) return 0;
+  const cx = k => k.x + k.w / 2, cy = k => k.y + k.h / 2;
+  const others = keys.map((k, i) => ({ k, i })).filter(o => o.i !== idx);
+  if (dir === 'left' || dir === 'right') {
+    const row = others.filter(o => Math.abs(cy(o.k) - cy(me)) < me.h / 2).sort((a, b) => cx(a.k) - cx(b.k));
+    if (!row.length) return idx;
+    const ahead = dir === 'right' ? row.find(o => cx(o.k) > cx(me)) : [...row].reverse().find(o => cx(o.k) < cx(me));
+    return (ahead ?? (dir === 'right' ? row[0] : row[row.length - 1])).i; // off the end: round to the other side
+  }
+  const sign = dir === 'down' ? 1 : -1;
+  const beyond = others.filter(o => (cy(o.k) - cy(me)) * sign > me.h / 2);
+  if (!beyond.length) return idx;
+  const near = Math.min(...beyond.map(o => Math.abs(cy(o.k) - cy(me))));
+  const row = beyond.filter(o => Math.abs(cy(o.k) - cy(me)) - near < me.h / 2);
+  return row.reduce((best, o) => (Math.abs(cx(o.k) - cx(me)) < Math.abs(cx(best.k) - cx(me)) ? o : best)).i;
+}

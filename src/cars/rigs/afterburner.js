@@ -38,6 +38,7 @@ function body() {
 
 export const afterburner = {
   key: 'afterburner',
+  tilt: { body: 'body', pz: 6, unsprung: ['rear', 'front'] }, // body pitch variants (tilt.js)
   sets: { body: partSet(body), rear: tyre(6.5, 6), front: tyre(3, 2) },
   pose(anim, car, t) {
     const b = bodyOffset(anim, { travel: 0.7, lean: 0.8 });
