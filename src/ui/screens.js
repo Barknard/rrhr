@@ -302,22 +302,23 @@ function sellItem(s, id, out) {
 
 // Between series races: the standings, then SERIES CHAMPION or KING CINDER WINS. view comes from the series flow.
 // -> what the front end does: on the champion screen Mel crowns the player, once he has finished his race-end line,
-// then roasts whoever is last on the final table (sayAfter: each line waits for the one before instead of cutting it
-// off; onlyRecorded: the roast is left out, caption and all, if that name was never recorded).
+// then roasts the last of the season's regular drivers on the final table (sayAfter: each line waits for the one before
+// instead of cutting it off; onlyRecorded: the roast is left out, caption and all, if that name was never recorded).
 export function enterSeriesScreen(s, screen, view) {
   s.screen = screen; s.series = view; s.quitAsk = null; s.seriesIdx = Math.max(0, SERIES_ITEMS[screen].indexOf('next')); // NEXT RACE first
   if (screen !== 'champion') return null;
   s.unlocks = { ...s.unlocks, ...Object.fromEntries((view.unlocked ?? []).map(k => [k, true])) };
   const say = [{ trigger: 'season_champ', vars: { name: driverDef(s.player?.driver ?? pickedDriver(s)).short } }];
-  const last = seasonLast(view.table); // then she roasts the bottom of the final points table (Eddie 2026-12-01, pick 2a)
+  const last = seasonLast(view.table); // then she roasts the last regular on the final table (Eddie 2026-12-01, pick b)
   if (last) say.push({ trigger: 'season_loser', vars: { name: last }, onlyRecorded: true });
   return { say, sayAfter: true };
 }
 
-// The name of the driver at the bottom of the final points table, as the screen draws it (ties: the table's own
-// order), or null. King Cinder and the player count like anyone else.
+// The name of the last of the season's regular drivers on the final points table, as the screen draws it (ties: the
+// table's own order), or null. The regulars are the player and the three rivals (the rival benched for the finale
+// counts); King Cinder, who races only the finale, is never roasted (Eddie 2026-12-01, pick b).
 export function seasonLast(table) {
-  const row = table?.[table.length - 1];
+  const row = table?.findLast(r => !r.isBoss);
   return (row?.driver && driverDef(row.driver)?.short) || null;
 }
 
