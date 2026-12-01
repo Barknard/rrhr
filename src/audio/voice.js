@@ -43,5 +43,7 @@ export function createVoice({ audio, loadManifest = fetchManifest, gain = 1 } = 
       try { await audio.playSequence(paths, { gain, onStart }); } catch { /* a missing or broken clip: just quiet */ }
     },
     stop() { turn++; audio.stopVoice(); },
+    // Is every piece of this utterance recorded (loads the manifest if need be; it does not stop or play anything)?
+    async recorded(utterance) { await load(); return !!voiceClips(manifest, utterance); },
   };
 }

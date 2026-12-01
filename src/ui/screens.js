@@ -301,13 +301,24 @@ function sellItem(s, id, out) {
 }
 
 // Between series races: the standings, then SERIES CHAMPION or KING CINDER WINS. view comes from the series flow.
-// -> what the front end does: on the champion screen Mel crowns the player, once he has finished his race-end line
-// (sayAfter: the line waits for the one he is saying instead of cutting it off).
+// -> what the front end does: on the champion screen Mel crowns the player, once he has finished his race-end line,
+// then roasts whoever is last on the final table (sayAfter: each line waits for the one before instead of cutting it
+// off; onlyRecorded: the roast is left out, caption and all, if that name was never recorded).
 export function enterSeriesScreen(s, screen, view) {
   s.screen = screen; s.series = view; s.quitAsk = null; s.seriesIdx = Math.max(0, SERIES_ITEMS[screen].indexOf('next')); // NEXT RACE first
   if (screen !== 'champion') return null;
   s.unlocks = { ...s.unlocks, ...Object.fromEntries((view.unlocked ?? []).map(k => [k, true])) };
-  return { say: [{ trigger: 'season_champ', vars: { name: driverDef(s.player?.driver ?? pickedDriver(s)).short } }], sayAfter: true };
+  const say = [{ trigger: 'season_champ', vars: { name: driverDef(s.player?.driver ?? pickedDriver(s)).short } }];
+  const last = seasonLast(view.table); // then she roasts the bottom of the final points table (Eddie 2026-12-01, pick 2a)
+  if (last) say.push({ trigger: 'season_loser', vars: { name: last }, onlyRecorded: true });
+  return { say, sayAfter: true };
+}
+
+// The name of the driver at the bottom of the final points table, as the screen draws it (ties: the table's own
+// order), or null. King Cinder and the player count like anyone else.
+export function seasonLast(table) {
+  const row = table?.[table.length - 1];
+  return (row?.driver && driverDef(row.driver)?.short) || null;
 }
 
 // HOST ONLINE asks the game for a room (the game calls enterLobby once it has a code); JOIN goes to code entry.

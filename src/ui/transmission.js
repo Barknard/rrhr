@@ -91,13 +91,51 @@ export function saidShare(env, f) {
   return Math.min(1, (env.cum[k] + env.on[k] * (f / env.step - k)) / total);
 }
 
+// His words, timed (Eddie 2026-12-01: "the first word of king cinders talk appear before he speaks"): a share of his
+// loudness cannot know which word he is on (a slow first word, a sigh before it), so a recording with word timings
+// types by them. words.json beside his manifest (tools/elevenlabs.mjs boss align: forced alignment of his own takes)
+// holds, per recording, [[word, start, end]] in seconds into the file.
+//   wordPlan(text, words) -> the words laid on the text on screen ([{ a: where it starts, core: its letters (the
+//   punctuation after them waits for the word's end), next: where the next word starts, s, e }]), or null when they
+//   are not the same words in the same order (then the loudness types it, as before).
+const norm = w => w.toLowerCase().replace(/[^a-z0-9]/g, '');
+export function wordPlan(text, words) {
+  if (!Array.isArray(words) || !words.length) return null;
+  const toks = [...text.matchAll(/\S+/g)];
+  if (toks.length !== words.length) return null;
+  const plan = [];
+  for (let i = 0; i < toks.length; i++) {
+    const [w, s, e] = words[i], tok = toks[i][0];
+    if (norm(tok) !== norm(String(w)) || !(s >= 0) || !(e >= s) || (i && s < plan[i - 1].s)) return null;
+    plan.push({ a: toks[i].index, core: tok.replace(/[^a-z0-9]+$/i, '').length, next: i + 1 < toks.length ? toks[i + 1].index : text.length, s, e });
+  }
+  return plan;
+}
+// How much of the text is on screen f seconds into his recording: nothing of a word before he starts it; its letters
+// over its own length (the first as he starts it, the last before he finishes); its punctuation and the space after
+// when he ends it; nothing new in a pause, a sigh or a laugh; all of it once his last word ends.
+export function typedByWords(plan, f) {
+  let i = -1;
+  while (i + 1 < plan.length && plan[i + 1].s <= f) i++;
+  if (i < 0) return 0;
+  const w = plan[i];
+  if (f >= w.e) return w.next;
+  return w.a + Math.min(w.core, 1 + Math.floor(((f - w.s) / Math.max(1e-6, w.e - w.s)) * w.core));
+}
+// The sound leaves the speakers later than the audio clock says: the voice's latency() (the context's base and output
+// latency, where the browser reports them) and WORD_LAG more, so the words come a hair late, never early.
+export const WORD_LAG = 0.03;
+
 // One transmission as it plays, with or without his voice. Pure: main.js steps it with game time.
 //   script   TRANSMISSIONS[name]
 //   name     the player's driver for {name}; driver: its key, for his recordings
 //   voice    null (voice off), or { play(beat, driver, onStart) -> a promise that settles when his line is over, cut
 //            or not playable (onStart(secs): it sounds now, for secs), stop(), envelope(beat, driver) -> envelopeOf
 //            or null (not decoded yet: the jaw flaps and the words type evenly over his line instead), now() (optional)
-//            -> seconds on a real clock, so the words and the jaw follow his voice even when a long frame is clamped }
+//            -> seconds on a real clock, so the words and the jaw follow his voice even when a long frame is clamped,
+//            words(beat, driver) (optional) -> that recording's timed words (wordPlan: the words type by them; none,
+//            or not the words on screen: by the loudness), latency() (optional) -> seconds the sound reaches the
+//            speakers after the clock }
 //   extra    a promise of one of his ten lines ({ id, text, file }), or null: a second head shot after his written
 //            one, if it arrives before that shot is over
 // A head shot with his voice lasts until his line is over plus VOICE_BEAT (never cut mid-word); every later shot
@@ -177,9 +215,12 @@ export function createTransmissionRun(script, { name = 'DRIVER', driver = null, 
     if (v?.state === 'asked') { typed = ''; jawOpen = false; } // a moment while his line loads
     else if (v && (v.state === 'playing' || v.state === 'ended')) {
       const into = voice.now ? voice.now() - v.startNow : t - v.startT, env = voice.envelope?.(b, driver) ?? null;
-      const f = into - VOICE_LEAD + (env?.offset ?? 0);
-      const share = into < 0 ? 0 : env ? saidShare(env, f) : Math.min(1, into / Math.max(0.1, v.secs - 0.1));
-      typed = text.slice(0, v.state === 'ended' ? text.length : Math.round(share * text.length));
+      const late = Math.max(0, voice.latency?.() ?? 0); // the sound reaches the speakers this much after the clock
+      const f = into - VOICE_LEAD - late + (env?.offset ?? 0);
+      if (v.plan === undefined) v.plan = wordPlan(text, voice.words?.(b, driver)); // (the words load with his list, before he starts)
+      if (v.state === 'ended') typed = text;
+      else if (v.plan) typed = text.slice(0, typedByWords(v.plan, f - WORD_LAG)); // (not measured yet: no trim known, so later still)
+      else typed = text.slice(0, Math.round((into < 0 ? 0 : env ? saidShare(env, f) : Math.min(1, into / Math.max(0.1, v.secs - 0.1))) * text.length));
       const live = v.state === 'playing' && into >= 0 && (env ? soundingAt(env, f) : into < v.secs - 0.1);
       jawOpen = live && Math.floor(into * JAW_HZ) % 2 === 0;
     }

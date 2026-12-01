@@ -495,6 +495,12 @@ export function createAudio({ base = 'assets/', ctx = null, fetchFn = globalThis
         seq.finish();
       }
     },
+    // Seconds from the audio clock to the speakers: the context's base and output latency, where the browser reports
+    // them (King Cinder's words wait for his voice to be heard: ui/transmission.js).
+    latency() {
+      const ok = v => (Number.isFinite(v) && v > 0 ? v : 0);
+      return ac ? ok(ac.baseLatency) + ok(ac.outputLatency) : 0;
+    },
     // Pause menu / hidden tab.
     suspend() { held = true; ac?.suspend?.()?.catch?.(() => {}); },
     resume() { held = false; ac?.resume?.()?.catch?.(() => {}); },

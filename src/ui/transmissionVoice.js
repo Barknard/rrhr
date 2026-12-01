@@ -5,11 +5,12 @@
 import { speechSpan } from '../audio/audioPlayer.js';
 import { envelopeOf, createTransmissionRun, WITH_BOSS_LINE } from './transmission.js';
 
-const MANIFEST = 'assets/audio/boss/kingCinder/manifest.json';
-const fetchManifest = () => fetch(MANIFEST).then(r => {
-  if (!r.ok) throw new Error(`king cinder manifest: ${r.status}`);
+const MANIFEST = 'assets/audio/boss/kingCinder/manifest.json', WORDS = 'assets/audio/boss/kingCinder/words.json';
+const fetchJson = url => () => fetch(url).then(r => {
+  if (!r.ok) throw new Error(`king cinder ${url}: ${r.status}`);
   return r.json();
 });
+const fetchManifest = fetchJson(MANIFEST), fetchWords = fetchJson(WORDS);
 // A recording decoded on its own (not through the player, which keeps its buffers to itself), only to measure it.
 async function decodeFile(path) {
   const AC = globalThis.OfflineAudioContext ?? globalThis.webkitOfflineAudioContext;
@@ -21,13 +22,17 @@ async function decodeFile(path) {
 }
 const measure = buf => (buf?.getChannelData ? envelopeOf(buf.getChannelData(0), buf.sampleRate, speechSpan(buf)[0]) : null);
 
-// audio: the player (playSequence, stopVoice); hush(): quiets Mel before he speaks; now(): a real clock in seconds
-// (the game clamps a long frame, his voice runs on regardless).
-export function createTransmissionVoice({ audio, hush = () => {}, load = fetchManifest, decode = decodeFile, now = () => performance.now() / 1000 } = {}) {
-  let entries = null, loading = null, gen = 0; // gen: a stop() cancels a line still loading
+// audio: the player (playSequence, stopVoice, latency); hush(): quiets Mel before he speaks; now(): a real clock in
+// seconds (the game clamps a long frame, his voice runs on regardless); loadWords: his recordings' word timings
+// (words.json; missing or failing: the words type by his loudness, as before).
+export function createTransmissionVoice({ audio, hush = () => {}, load = fetchManifest, loadWords = fetchWords, decode = decodeFile, now = () => performance.now() / 1000 } = {}) {
+  let entries = null, all = [], timed = {}, loading = null, gen = 0; // gen: a stop() cancels a line still loading
   const envs = new Map(); // file -> envelope | null (once measured)
   const ready = () => (loading ??= (async () => {
-    try { const m = await load(); entries = Array.isArray(m) ? m.filter(e => e?.line && e?.file) : []; } catch { entries = []; }
+    const [m, w] = await Promise.all([Promise.resolve().then(load).catch(() => null), Promise.resolve().then(loadWords).catch(() => null)]);
+    all = Array.isArray(m) ? m.filter(e => e?.file) : [];
+    entries = all.filter(e => e.line);
+    timed = w && typeof w === 'object' ? w : {};
   })());
   const fileOf = (beat, driver) => beat.file ?? entries?.find(e => e.line === beat.says && (!e.driver || e.driver === driver))?.file ?? null;
   const measureFile = file => {
@@ -52,6 +57,9 @@ export function createTransmissionVoice({ audio, hush = () => {}, load = fetchMa
     },
     stop() { gen++; audio.stopVoice(); },
     envelope(beat, driver) { const f = fileOf(beat, driver); return f ? envs.get(f) ?? null : null; },
+    // The recording's timed words ([[word, start, end]] into the file), or null.
+    words(beat, driver) { const f = fileOf(beat, driver), id = f && all.find(e => e.file === f)?.id; return (id && timed[id]?.words) || null; },
+    latency: () => audio.latency?.() ?? 0,
     fileOf,
     now,
   };

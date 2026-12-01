@@ -30,7 +30,7 @@ export function createSeriesFlow({ def, player, rng = Math.random, storage = nul
   function view() {
     const last = series.results[series.results.length - 1] ?? [];
     const table = all()
-      .map(e => ({ id: e.id, name: nameOf(e), car: vehicleStats(e.vehicle).name, points: series.points.get(e.id) ?? 0, isPlayer: !!e.isPlayer, isBoss: !!e.isBoss, out: e.id === series.bossOut }))
+      .map(e => ({ id: e.id, driver: e.driver, name: nameOf(e), car: vehicleStats(e.vehicle).name, points: series.points.get(e.id) ?? 0, isPlayer: !!e.isPlayer, isBoss: !!e.isBoss, out: e.id === series.bossOut }))
       .sort((a, b) => b.points - a.points || (a.out - b.out));
     const done = series.results.length, next = def.tracks[done];
     const place = last.indexOf(PLAYER_ID) + 1;

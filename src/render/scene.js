@@ -2,6 +2,7 @@ import { Z_SCALE } from '../core/iso.js';
 import { composite } from './world/composite.js';
 import { drawStamps, drawCraters } from './world/scars.js';
 import { drawFx, drawDisc } from './fx/drawFx.js';
+import { makeView } from './fx/view.js';
 import { bakeModel } from './voxel/bake.js';
 import { framesToCanvases } from './vehicleDraw.js';
 import { shadowShape } from './shadow.js';
@@ -57,7 +58,7 @@ const blit = (ctx, s, x, y) => ctx.drawImage(s.canvas, Math.round(x) - s.ox, Mat
 //      vehicles: [{ car, rig, baked, anim }], vdraw, viewW, viewH }
 export function drawScene(ctx, s) {
   const { race, world, cam, t, fx, sprites, vdraw } = s;
-  const view = (gx, gy, zPx = 0) => [world.origin.x + (gx - gy) * 28 - cam.x, world.origin.y + (gx + gy) * 14 - zPx - cam.y];
+  const view = makeView(world.origin.x, world.origin.y, cam.x, cam.y); // (gx, gy, zPx = 0) -> [x, y] on the view (fx/view.js)
 
   drawStamps(world, race.track, fx.stamps); // marks are written into the world once, never redrawn
   fx.stamps.length = 0;

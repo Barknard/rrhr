@@ -1,5 +1,5 @@
 import { VOX, Z_SCALE } from '../../core/iso.js';
-import { R, zs, add, cap, sparks, smoke, explosion, rejitter, carZ } from './kit.js';
+import { R, zs, add, cap, release, sparks, smoke, explosion, rejitter, carZ } from './kit.js';
 import { FX_BY_EVENT, EMIT_BY_ENTITY } from '../weapons/index.js';
 import { markEvent, markVehicle, markEntities } from '../world/marks.js';
 
@@ -183,8 +183,12 @@ export function emitCarFx(fx, car, anim, rig, dt, rng = Math.random) {
   cap(fx);
 }
 
+// The lists are walked by index and compacted in place (no new arrays a frame); a particle added during the walk (a
+// glowing chunk's smoke, a bubble's drops) is stepped in the same walk, as before; the dead go back to the pool.
 export function stepFx(fx, dt, rng = Math.random) {
-  for (const p of fx.parts) {
+  const parts = fx.parts;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
     if (p.delay > 0) { p.delay -= dt; continue; }
     p.life -= dt;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
@@ -199,14 +203,23 @@ export function stepFx(fx, dt, rng = Math.random) {
       for (let k = 0; k < 6; k++) { const a = R(rng, 0, 2 * Math.PI); add(fx, { kind: 'drop', x: p.x, y: p.y, z: p.floor + 1, floor: p.floor, vx: Math.cos(a) * 0.9, vy: Math.sin(a) * 0.9, vz: R(rng, 25, 45), life: 0.35 }); }
     }
   }
-  fx.parts = fx.parts.filter(p => p.life > 0);
-  for (const r of fx.rings) r.age += dt;
-  fx.rings = fx.rings.filter(r => r.age < r.life);
-  for (const b of fx.bolts) {
+  let w = 0;
+  for (let i = 0; i < parts.length; i++) { const p = parts[i]; if (p.life > 0) parts[w++] = p; else release(p); }
+  parts.length = w;
+  const rings = fx.rings;
+  for (let i = 0; i < rings.length; i++) rings[i].age += dt;
+  w = 0;
+  for (let i = 0; i < rings.length; i++) { const r = rings[i]; if (r.age < r.life) rings[w++] = r; }
+  rings.length = w;
+  const bolts = fx.bolts;
+  for (let i = 0; i < bolts.length; i++) {
+    const b = bolts[i];
     b.age += dt;
     if (b.path && Math.floor(b.age * 20) !== b.jit) { b.jit = Math.floor(b.age * 20); rejitter(b, rng); }
   }
-  fx.bolts = fx.bolts.filter(b => b.age < b.life);
+  w = 0;
+  for (let i = 0; i < bolts.length; i++) { const b = bolts[i]; if (b.age < b.life) bolts[w++] = b; }
+  bolts.length = w;
   fx.glows.length = 0;
   fx.flash = Math.max(0, fx.flash - dt);
   fx.shake = Math.max(0, fx.shake - dt * 30);

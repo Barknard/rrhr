@@ -8,6 +8,7 @@ import { createLavaBackdrop } from './lavaBackdrop.js';
 import { createShowcase, portraitCanvas, toCanvas as pixelCanvas } from './showcase.js';
 import { createSpriteStage } from './sprites/stage.js';
 import { createAnnouncer } from '../audio/announcer.js';
+import { createMelQueue } from '../audio/melQueue.js';
 import { busVolumes } from '../audio/soundMap.js';
 import { LAYOUT, TIMING } from './theme.js';
 
@@ -74,22 +75,9 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
 
   // Mel's voice for announcer utterances, one after another; a newer line cuts the rest. Lines without clips are quiet.
   // While a line plays the announcer counts as busy (speaking), so only a bigger moment cuts him off. Resolves when
-  // he's done (at once with the voice off).
-  let voiceTurn = 0, voicing = Promise.resolve(); // voicing: what Mel is saying now, resolved once he is done or cut
-  function speak(...utterances) { return voiceOut(utterances); }
-  function voiceOut(utterances, started = null) { // started(secs): a line began playing and runs this long
-    const mine = ++voiceTurn;
-    if (!voice || !s.settings.voice) return Promise.resolve();
-    return (voicing = utterances.filter(Boolean).reduce((p, u) => p.then(() => (mine === voiceTurn
-      ? voice.speak(u, { onStart: secs => { announcer.speaking(secs); started?.(secs); } }) : null)), Promise.resolve()));
-  }
-  // A screen line that lets Mel finish the line he is on first; its caption shows when it starts. Anything said in
-  // the meantime takes its place.
-  function sayAfter(text, utterances) {
-    if (!voice || !s.settings.voice) { show(text); return Promise.resolve(); }
-    const mine = voiceTurn;
-    return voicing.then(() => { if (mine !== voiceTurn) return null; show(text); return voiceOut(utterances); });
-  }
+  // he's done (at once with the voice off). Screen lines said "after" wait for the line he is on (audio/melQueue.js).
+  const mel = createMelQueue({ voice, voiceOn: () => s.settings.voice, show, onStart: secs => announcer.speaking(secs) });
+  function speak(...utterances) { return mel.out(utterances); }
 
   function handle(out) {
     if (!out) return;
@@ -98,7 +86,7 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
     if (out.setSetting) {
       settings = { ...s.settings };
       audio?.setVolumes(busVolumes(settings));
-      if (!settings.voice) { voiceTurn++; voice?.stop(); }
+      if (!settings.voice) mel.cut();
       try { storage?.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* not saved */ }
     }
     if (out.introStart && introSettings) {
@@ -109,9 +97,9 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
     if (out.introStop) { assets.introPlayer?.stop(); assets.introPlayer = null; }
     if (out.speak) show(out.speak);
     if (out.say) {
-      const lines = out.say.map(x => announcer.say(x.trigger, x.vars)).filter(Boolean), text = lines.map(u => u.text).join(' ');
-      if (out.sayAfter) sayAfter(text, lines);
-      else { show(text); speak(...lines); }
+      const lines = out.say.map(x => ({ u: announcer.say(x.trigger, x.vars), onlyRecorded: !!x.onlyRecorded })).filter(l => l.u);
+      if (out.sayAfter) mel.after(lines); // the champion screen: the crown, then the season's last place, in turn
+      else { show(lines.map(l => l.u.text).join(' ')); speak(...lines.map(l => l.u)); }
     }
     if (out.start) { pending = out.start; announcer.save(); }
     for (const k of ['seriesNext', 'seriesRetry', 'seriesQuit']) if (out[k]) actions.push({ [k]: true });
@@ -198,10 +186,10 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
     // The race intro: speak one line and call onStart() once Mel is really talking (never, with no voice to play).
     // His caption stays up until he is done, however long the recording runs.
     talk(u, onStart) {
-      return voiceOut([u], secs => { if (caption === u?.text) captionT = Math.max(captionT, secs + TIMING.readPadSecs); onStart?.(secs); });
+      return mel.out([u], secs => { if (caption === u?.text) captionT = Math.max(captionT, secs + TIMING.readPadSecs); onStart?.(secs); });
     },
     // Cut Mel off mid-line (the intro skipped): the voice and its caption go.
-    hush() { voiceTurn++; voice?.stop(); captionT = 0; },
+    hush() { mel.cut(); captionT = 0; },
     // The game owns the keyboard during a race, however the race was started.
     suspend() { s.screen = 'race'; shown = 'race'; },
     toSelect() { s.screen = 'select'; s.select.step = 'driver'; },

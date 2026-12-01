@@ -8,12 +8,31 @@ export const MAX_PARTS = 1500;
 
 export const R = (rng, a, b) => a + rng() * (b - a);
 export const zs = z => (Number.isFinite(z) ? z * Z_SCALE : 0);
-export function add(fx, p) {
-  p.max ??= p.life;
-  p.floor ??= 0;
+// Particles are pooled: add() copies the fields of the literal it is given into a reused particle of one fixed shape
+// (every field below, in this order), so a frame makes no particle objects and the draw and step loops see one shape.
+// The literal itself is short-lived (when add is inlined, the optimiser drops it altogether). A field a look sets that
+// is not in this list would be lost: tests/fxPool.test.js reads every add(fx, { ... }) in src/ and holds the list.
+// A field not given reads undefined, as on the literal; max defaults to life and floor to 0, as before.
+export const PART_FIELDS = ['kind', 'x', 'y', 'z', 'vx', 'vy', 'vz', 'life', 'max', 'floor', 'delay', 'r', 'r0', 'r1', 'color', 'lit', 'blue', 'glow', 'size', 'sway'];
+const pool = [], POOL_MAX = 4 * MAX_PARTS;
+const blank = () => ({ kind: '', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, max: 0, floor: 0, delay: undefined, r: undefined, r0: undefined, r1: undefined, color: undefined, lit: undefined, blue: undefined, glow: undefined, size: undefined, sway: undefined });
+export function add(fx, q) {
+  const p = pool.length ? pool.pop() : blank();
+  p.kind = q.kind; p.x = q.x; p.y = q.y; p.z = q.z; p.vx = q.vx; p.vy = q.vy; p.vz = q.vz; p.life = q.life;
+  p.max = q.max ?? q.life; p.floor = q.floor ?? 0;
+  p.delay = q.delay; p.r = q.r; p.r0 = q.r0; p.r1 = q.r1; p.color = q.color; p.lit = q.lit; p.blue = q.blue; p.glow = q.glow; p.size = q.size; p.sway = q.sway;
   fx.parts.push(p);
 }
-export function cap(fx) { if (fx.parts.length > MAX_PARTS) fx.parts.splice(0, fx.parts.length - MAX_PARTS); }
+// A particle that left fx.parts goes back to the pool (nothing else may hold it).
+export function release(p) { if (pool.length < POOL_MAX) pool.push(p); }
+// Over the cap, the oldest go first (the front of the list), the rest keep their order.
+export function cap(fx) {
+  const a = fx.parts, n = a.length - MAX_PARTS;
+  if (n <= 0) return;
+  for (let i = 0; i < n; i++) release(a[i]);
+  a.copyWithin(0, n);
+  a.length = MAX_PARTS;
+}
 
 export function sparks(fx, x, y, z, n, rng, { speed = 5, up = 50, blue = false, color } = {}) {
   for (let k = 0; k < n; k++) {
@@ -52,23 +71,33 @@ export function explosion(fx, x, y, zSim, s, rng, debrisColor, smokeLift = 0) {
 
 // Perpendicular offsets (as a fraction of the length) along a jagged line, by midpoint displacement:
 // 2^n + 1 points from [0, 0] to [1, 0].
-export function boltPath(n, rng) {
-  let pts = [[0, 0], [1, 0]];
+// Each level puts a midpoint into every gap, left to right, one rng() each (the order the random numbers go in).
+// into: an array of [t, o] pairs to fill and reuse (made when missing or the wrong length).
+export function boltPath(n, rng, into) {
+  const N = (1 << n) + 1;
+  let pts = into;
+  if (!pts || pts.length !== N) { pts = new Array(N); for (let i = 0; i < N; i++) pts[i] = [0, 0]; }
+  pts[0][0] = 0; pts[0][1] = 0; pts[N - 1][0] = 1; pts[N - 1][1] = 0;
   for (let d = 0; d < n; d++) {
-    const next = [];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [ta, oa] = pts[i], [tb, ob] = pts[i + 1];
-      next.push(pts[i], [(ta + tb) / 2, (oa + ob) / 2 + (rng() - 0.5) * (tb - ta) * 0.7]);
+    const step = (N - 1) >> (d + 1);
+    for (let i = step; i < N; i += 2 * step) {
+      const A = pts[i - step], B = pts[i + step], ta = A[0], oa = A[1], tb = B[0], ob = B[1], P = pts[i];
+      P[0] = (ta + tb) / 2; P[1] = (oa + ob) / 2 + (rng() - 0.5) * (tb - ta) * 0.7;
     }
-    next.push(pts[pts.length - 1]);
-    pts = next;
   }
   return pts;
 }
-// (Re)builds a bolt's jagged shape: main path plus one to three branches. Called again every 1/20 s.
+// (Re)builds a bolt's jagged shape: main path plus one to three branches. Called again every 1/20 s: the arrays of
+// the last shape are filled again (the same random numbers in the same order as building them new).
 export function rejitter(bolt, rng) {
-  bolt.path = boltPath(5, rng);
-  bolt.branches = Array.from({ length: 1 + Math.floor(rng() * 3) }, () => ({ path: boltPath(4, rng), at: R(rng, 0.25, 0.8), dir: R(rng, -0.9, 0.9) }));
+  bolt.path = boltPath(5, rng, bolt.path);
+  const n = 1 + Math.floor(rng() * 3), spare = bolt.branches ?? [];
+  const branches = spare.length === n ? spare : (bolt.branches = new Array(n));
+  for (let k = 0; k < n; k++) {
+    const old = spare[k], br = old ?? { path: null, at: 0, dir: 0 };
+    br.path = boltPath(4, rng, old?.path); br.at = R(rng, 0.25, 0.8); br.dir = R(rng, -0.9, 0.9);
+    branches[k] = br;
+  }
 }
 
 export const carZ = c => zs(c.z);
