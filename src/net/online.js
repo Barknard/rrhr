@@ -1,6 +1,6 @@
 import { makeRoomCode } from './protocol.js';
 import { createBroadcastHost, connectBroadcast } from './transport.js';
-import { createPeerHost, connectPeer } from './peerTransport.js';
+import { createPeerHost, connectPeer, loadPeer } from './peerTransport.js';
 import { createHostSession } from './hostSession.js';
 import { createGuestSession } from './guestSession.js';
 
@@ -27,7 +27,10 @@ export function withLag(peer, ms) {
   };
 }
 
-export function createOnline({ track, playerId, opts = onlineOptions() }) {
+export function createOnline({ track, playerId, opts = onlineOptions(), hash = globalThis.location?.hash ?? '' }) {
+  // A shared #join=CODE link: the player came to race online, so PeerJS starts loading now, while they read the join
+  // screen. Otherwise nothing loads until HOST or JOIN (offline play never asks unpkg for anything).
+  if (!opts.local && /join=/i.test(hash)) loadPeer().catch(() => {});
   return {
     opts,
     // Resolves { code, session } once the room exists.

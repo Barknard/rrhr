@@ -5,7 +5,7 @@ import { PITCH_STEP } from '../anim.js';
 import { charOf } from '../rigs/rig.js';
 
 // Built damage (pass 2): a vehicle module's `built` turned into voxel models. Pure, no DOM; runs in the damage worker
-// (damageWorker.js) or, where workers fail, a step at a time on the main thread (bake.js).
+// (rigs/bakeWorker.js, the one background baker) or, where workers fail, a step at a time on the main thread (bake.js).
 //
 // built: {
 //   set:    the body set it edits (default: the rig's tilt body, else 'body'); it must have one variant

@@ -21,10 +21,19 @@ export function bakeModel(model, headings = 32) {
 // be spread over several animation frames (see cars/rigs/tilt.js); bakeModel is the loop over all of them.
 export function prepareModel(model) {
   const [sx, sy] = model.size;
-  return { model, cx: (sx - 1) / 2, cy: (sy - 1) / 2, filled: new Set(model.voxels.map(v => `${v.x},${v.y},${v.z}`)) };
+  const filled = new Set(model.voxels.map(v => `${v.x},${v.y},${v.z}`));
+  // The heading-independent shading, once per voxel: [material, top, left, right] colours.
+  const n = model.voxels.length, mats = new Uint8Array(n), tops = new Int32Array(n), lefts = new Int32Array(n), rights = new Int32Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = model.voxels[i], m = MAT[v.m] ?? 0, exposed = !filled.has(`${v.x},${v.y},${v.z + 1}`);
+    mats[i] = m;
+    tops[i] = m === 3 ? v.c : exposed ? shade(v.c, 1.14) : v.c;
+    lefts[i] = m === 3 ? v.c : shade(v.c, 0.84); rights[i] = m === 3 ? v.c : shade(v.c, 0.62);
+  }
+  return { model, cx: (sx - 1) / 2, cy: (sy - 1) / 2, mats, tops, lefts, rights };
 }
 
-export function bakeFrame({ model, cx, cy, filled }, k, headings = 32) {
+export function bakeFrame({ model, cx, cy, mats, tops, lefts, rights }, k, headings = 32) {
   const a = (k * 2 * Math.PI) / headings, ca = Math.cos(a), sa = Math.sin(a);
   const pts = model.voxels.map((v, i) => {
     const dx = v.x - cx, dy = v.y - cy, rx = dx * ca - dy * sa, ry = dx * sa + dy * ca;
@@ -43,10 +52,7 @@ export function bakeFrame({ model, cx, cy, filled }, k, headings = 32) {
   for (const p of pts) {
     const x = p.px - minX + pad, y = p.py - minY + pad, v = p.v, z = p.depth + v.z;
     if (dm) d8 = dv[p.i];
-    const m = MAT[v.m] ?? 0;
-    const exposed = !filled.has(`${v.x},${v.y},${v.z + 1}`);
-    const top = m === 3 ? v.c : exposed ? shade(v.c, 1.14) : v.c;
-    const L = m === 3 ? v.c : shade(v.c, 0.84), R = m === 3 ? v.c : shade(v.c, 0.62);
+    const m = mats[p.i], top = tops[p.i], L = lefts[p.i], R = rights[p.i];
     put(x, y, top, p.depth, m, z + 0.5); put(x + 1, y, top, p.depth, m, z + 0.5);
     put(x, y + 1, L, p.depth, m, z); put(x + 1, y + 1, R, p.depth, m, z);
   }

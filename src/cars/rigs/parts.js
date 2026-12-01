@@ -30,7 +30,7 @@ export function wheelModel(r, w, phase, blur, { rim = 0xc8ced8, hub = 0xe2e6ee, 
   }
   return m.done();
 }
-export const tyre = (r, w, opts) => spinner((p, b) => wheelModel(r, w, p, b, opts), TYRE_PERIOD);
+export const tyre = (r, w, opts) => spinner((p, b) => wheelModel(r, w, p, b, opts), TYRE_PERIOD, `tyre(${r},${w},${JSON.stringify(opts ?? {})})`); // the id: same tyre, baked once (rig.js)
 
 // A circular saw blade in the x-z plane with ten teeth.
 export function sawModel(r, phase, blur) {
@@ -47,7 +47,7 @@ export function sawModel(r, phase, blur) {
   }
   return m.done();
 }
-export const saw = r => spinner((p, b) => sawModel(r, p, b), TYRE_PERIOD);
+export const saw = r => spinner((p, b) => sawModel(r, p, b), TYRE_PERIOD, `saw(${r})`);
 
 // A propeller or fan in the y-z plane (axle along x) with `blades` blades inside an optional cage ring.
 export function fanModel(r, blades, phase, blur, { blade = 0xd8dce4, cage = 0x3a3f4a, hub = 0x22252c, depth = 2 } = {}) {
@@ -68,7 +68,7 @@ export function fanModel(r, blades, phase, blur, { blade = 0xd8dce4, cage = 0x3a
   }
   return m.done();
 }
-export const fan = (r, blades, opts) => spinner((p, b) => fanModel(r, blades, p, b, opts), (2 * Math.PI) / blades);
+export const fan = (r, blades, opts) => spinner((p, b) => fanModel(r, blades, p, b, opts), (2 * Math.PI) / blades, `fan(${r},${blades},${JSON.stringify(opts ?? {})})`);
 
 // A thick straight rod between two points (legs, booms, chains, roll bars).
 export function rod(m, [x0, y0, z0], [x1, y1, z1], r, c, mat) {
@@ -101,13 +101,15 @@ export function footPath(p, reach, lift) {
 
 // ---------- pose helpers ----------
 
-// How the sprung body sits this frame: bob, kerb rattle, idle shake, lean out of corners, nose dive, and the jolt
-// away from a hit (anim.jx, jy). The dive's tilt is the baked pitch (tilt.js); this is the slide that goes with it.
-const LEAN_GAIN = 1.4; // lean reads as body roll seen from above: the body slides out over the wheels
-export function bodyOffset(anim, { travel = 1, lean = 1 } = {}) {
+// How the sprung body sits this frame: bob, kerb rattle, idle shake, nose dive, and the jolt away from a hit (anim.jx,
+// jy). The dive's tilt is the baked pitch (tilt.js); this is the slide that goes with it. A corner does NOT slide the
+// body sideways over its wheels any more (Eddie 2026-12-01: "when i turn, the wheels look like they are out of place"):
+// the body rolls instead (tilt.js ROLL_STEP) and the wheels stay in their arches. `sway` (voxels of slide per voxel of
+// lean) is for a craft with nothing on the road to slide off: the Null Halo drifts out of a corner, rings and all.
+export function bodyOffset(anim, { travel = 1, sway = 0 } = {}) {
   const idle = !anim.hulk && Math.abs(anim.vF) < 0.6 ? (Math.floor(anim.t * 22) & 1) * 0.6 : 0;
   return {
-    ox: Math.round(-anim.pitch * 0.4 + (anim.jx ?? 0)), oy: anim.lean * VOX * lean * LEAN_GAIN + (anim.jy ?? 0),
+    ox: Math.round(-anim.pitch * 0.4 + (anim.jx ?? 0)), oy: anim.lean * VOX * sway + (anim.jy ?? 0),
     oz: Math.round(anim.bob * travel + idle),
   };
 }

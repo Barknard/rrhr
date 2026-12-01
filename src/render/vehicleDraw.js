@@ -7,6 +7,7 @@ import { HULK, stageDef } from '../cars/damage/stages.js';
 import { charPixel, DEFAULT_TONE } from './voxel/damageMask.js';
 import { toneOf } from '../cars/damage/index.js';
 import { ensureDamage, applyDamage } from '../cars/damage/bake.js';
+import { carTint } from './weapons/registry.js';
 
 // Draws posed vehicle parts on the canvas through one shared z-buffer: compose, copy into an ImageData,
 // blit it with its anchor (the vehicle's ground point) at (x, y). Browser only, except the pure helpers below.
@@ -23,17 +24,20 @@ import { ensureDamage, applyDamage } from '../cars/damage/bake.js';
 //   roll   the barrel roll of a fly-off (the sim's spin) and of a bad landing (anim.flip): see fakeRoll()
 //   lift   the respawn drop-in and the flop's hop raise the sprite; a hulk wrecked in the air falls
 // A rig with built damage (pass 2) also swaps in its damaged body once it is baked (cars/damage/bake.js), lazily.
-export const TINT = { NONE: 0, FLASH: 1, FLASH_SOFT: 2, BELLY: 4 };
+export const TINT = { NONE: 0, FLASH: 1, FLASH_SOFT: 2, BELLY: 4, COLD: 8, COLD_HOT: 16 };
 export const GHOST_ALPHA = 0.4;
 const BODY = 10; // px above the ground point: roughly the middle of a vehicle, the line a roll turns about
 
 // One packed ABGR pixel through a tint (alpha kept). FLASH: 3/4 of the way to white; FLASH_SOFT: half way;
-// BELLY: about 45%.
+// BELLY: about 45%. COLD: half way to an electric blue; COLD_HOT: half way to a blue-white (both keep the shading) (a weapon's look
+// asks for these through its `tint`, src/render/weapons/registry.js: the EMP's fried car).
 export function tintPixel(c, mode) {
   const a = c & 0xff000000;
   switch (mode) {
     case TINT.FLASH: return (a | (((c >>> 2) & 0x3f3f3f) + 0xbfbfbf)) >>> 0;
     case TINT.FLASH_SOFT: return (a | (((c >>> 1) & 0x7f7f7f) + 0x7f7f7f)) >>> 0;
+    case TINT.COLD: return (a | (((c >>> 1) & 0x7f7f7f) + 0x804000)) >>> 0;
+    case TINT.COLD_HOT: return (a | (((c >>> 1) & 0x7f7f7f) + 0x806040)) >>> 0;
     case TINT.BELLY: return (a | (((c >>> 2) & 0x3f3f3f) + ((c >>> 3) & 0x1f1f1f) + ((c >>> 4) & 0x0f0f0f) + 0x0a0808)) >>> 0;
     default: return c;
   }
@@ -68,7 +72,9 @@ export function createVehicleDrawer(size = 224) {
   const comp = createCompositor(size);
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
-  const g = cv.getContext('2d'), img = g.createImageData(size, size), u32 = new Uint32Array(img.data.buffer);
+  // CPU-backed (census cost 1, MEASURED): on a GPU canvas each car's putImageData had to wait for the draw of the car
+  // before it out of this same canvas; in memory the put is a copy and only the draw goes to the GPU. The same pixels.
+  const g = cv.getContext('2d', { willReadFrequently: true }), img = g.createImageData(size, size), u32 = new Uint32Array(img.data.buffer);
   const box = { x0: 0, y0: 0, x1: 0, y1: 0 };
   let masked = false; // compose with the damage byte this frame (a car that chars)
   // composeParts writes through this: the same put, plus the box it touched
@@ -135,6 +141,7 @@ export function createVehicleDrawer(size = 224) {
     // A damaged car starts its built damage baking (if its rig has any; off the main thread) and shows it once it is in.
     drawVehicle(ctx, v, x, y, t, tumble = null) {
       const { car, rig, baked, anim } = v, look = lookOf(anim, mine);
+      if (!look.tint && car.status) look.tint = carTint(car, t); // a weapon's mark on the body itself (the EMP's blue)
       ensureTilts(rig, baked);
       const items = rig.pose(anim, car, anim.hulk ? anim.t : t);
       if (look.stage) { ensureDamage(rig, baked); look.built = applyDamage(items, rig, baked, look.stage, anim); }

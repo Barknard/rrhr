@@ -642,6 +642,8 @@ function drawBeaten(ctx, s, a) {
 }
 
 export function drawScreen(ctx, s, assets, dt = 1 / 60) {
+  // the ride on the pedestal and its neighbours bake in the background from the title on (ui/showcase.js ahead)
+  if (s.screen === 'title' || s.screen === 'select') assets.showcase?.ahead?.(vehicleList(s), s.select.vehicleIdx);
   if (s.screen === 'gate') drawGate(ctx, s, assets);
   else if (s.screen === 'intro') { ctx.fillStyle = COLOR.introBg; ctx.fillRect(0, 0, W, H); assets.introPlayer?.draw(ctx, s.intro, s.t); hit(assets, 0, 0, W, H, { a: 'ok' }); }
   else if (s.screen === 'title') drawTitle(ctx, s, assets);
@@ -664,14 +666,16 @@ export function drawScreen(ctx, s, assets, dt = 1 / 60) {
 
 // The caption strip for whatever the announcer is saying, word-wrapped. x/w place it (the race keeps it clear
 // of the HUD in the bottom-left corner).
-export function drawCaption(ctx, text, alpha = 1, { x = LAYOUT.caption.x, w = LAYOUT.caption.w, top = null } = {}) {
+// who: the speaker's name on the strip (King Cinder has his say before the finale; everything else is Mel).
+export function drawCaption(ctx, text, alpha = 1, { x = LAYOUT.caption.x, w = LAYOUT.caption.w, top = null, who = 'MEL' } = {}) {
   if (!text) return;
+  const indent = Math.max(34, styledWidth(`${who}:`, 'small') + 11); // (MEL: keeps its 34)
   const words = text.toUpperCase().split(' '), lines = [''];
-  for (const wd of words) { const cur = lines[lines.length - 1]; if (styledWidth(`${cur} ${wd}`, 'small') > w - 46 && cur) lines.push(wd); else lines[lines.length - 1] = cur ? `${cur} ${wd}` : wd; }
+  for (const wd of words) { const cur = lines[lines.length - 1]; if (styledWidth(`${cur} ${wd}`, 'small') > w - indent - 12 && cur) lines.push(wd); else lines[lines.length - 1] = cur ? `${cur} ${wd}` : wd; }
   const h = 8 + lines.length * 10, y = top ?? H - LAYOUT.caption.bottomGap - h;
   ctx.globalAlpha = alpha;
   box(ctx, x, y, w, h, tint('black', 0.8), COLOR.amber);
-  drawStyled(ctx, 'MEL:', x + 6, y + 5, 'small', 'amber', { shadow: null });
-  lines.forEach((l, i) => drawStyled(ctx, l, x + 34, y + 5 + i * 10, 'small', 'white'));
+  drawStyled(ctx, `${who}:`, x + 6, y + 5, 'small', 'amber', { shadow: null });
+  lines.forEach((l, i) => drawStyled(ctx, l, x + indent, y + 5 + i * 10, 'small', 'white'));
   ctx.globalAlpha = 1;
 }

@@ -61,7 +61,7 @@ export const demoDerrick = {
     const links = [];
     for (let i = 1; i < LINKS; i++) {
       const k = i / LINKS, sag = Math.sin(Math.PI * k) * 3;
-      links.push({ set: 'link', ox: tip[0] + (top[0] - tip[0]) * k, oy: tip[1] + (top[1] - tip[1]) * k, oz: tip[2] + (top[2] - tip[2]) * k - sag - 1 });
+      links.push({ set: 'link', ox: tip[0] + (top[0] - tip[0]) * k, oy: tip[1] + (top[1] - tip[1]) * k, oz: tip[2] + (top[2] - tip[2]) * k - sag - 1, tip, k: 1 - k }); // tip, k: it follows the boom's pitch and roll (tilt.js)
     }
     return [
       { set: 'body', ...b },

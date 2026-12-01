@@ -16,6 +16,7 @@ import { WEAPONS, ENTITY, EVENT_OWNER } from '../../combat/weapons/index.js';
 //   draw     { type: (ctx, e, k, own) => void }: draws one of its entities; k = { view, t, sprites, blit, Z_SCALE },
 //            own = what bake() made. Called depth-sorted with the cars.
 //   car      optional (ctx, car, k, own) => void: drawn over every car each frame (a shield bubble, a stun)
+//   tint     optional (car, t) => a TINT mode from vehicleDraw.js, or 0: tints the car's own body this frame (a stun)
 //   emit     optional { type: (fx, e, dt, rng) => void }: effects one of its entities gives off every frame (a trail)
 //   banners  optional { type: (e, player) => text | null }: a HUD banner for one of its own events (SHIELD UP!)
 export const LOOKS = Object.create(null);
@@ -24,6 +25,7 @@ export const FX_BY_EVENT = Object.create(null);
 export const SOUND_BY_EVENT = Object.create(null);
 export const DRAW_BY_ENTITY = Object.create(null); // entity type -> { key, draw }
 export const CAR_DRAWS = [];                        // [{ key, draw }]
+export const CAR_TINTS = [];                        // [(car, t) => TINT mode | 0]
 export const EMIT_BY_ENTITY = Object.create(null);  // entity type -> (fx, e, dt, rng)
 export const BANNER_BY_EVENT = Object.create(null); // event type -> (e, player) => text | null
 
@@ -47,12 +49,16 @@ export function present(look) {
   Object.assign(SOUND_BY_EVENT, look.sounds.events ?? {});
   for (const [type, draw] of Object.entries(look.draw ?? {})) DRAW_BY_ENTITY[type] = { key: look.key, draw };
   if (look.car) CAR_DRAWS.push({ key: look.key, draw: look.car });
+  if (look.tint) CAR_TINTS.push(look.tint);
   Object.assign(EMIT_BY_ENTITY, look.emit ?? {});
   Object.assign(BANNER_BY_EVENT, look.banners ?? {});
   LOOKS[look.key] = look;
   LOOK_LIST.push(look);
   return look;
 }
+
+// The tint a weapon puts on this car's body this frame (vehicleDraw.js), or 0.
+export function carTint(car, t) { for (const f of CAR_TINTS) { const m = f(car, t); if (m) return m; } return 0; }
 
 // The HUD's short name (the full name when a weapon has no look).
 export const shortName = key => LOOKS[key]?.short ?? WEAPONS[key]?.name ?? String(key).toUpperCase();

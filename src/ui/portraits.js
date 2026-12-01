@@ -1,5 +1,5 @@
 import { builder } from '../render/voxel/builder.js';
-import { bakeModel } from '../render/voxel/bake.js';
+import { prepareModel, bakeFrame } from '../render/voxel/bake.js';
 import { shade } from '../render/voxel/color.js';
 
 // Driver portraits: voxel head-and-shoulders busts baked with the HD baker at a three-quarter view.
@@ -270,6 +270,6 @@ const PORTRAIT_HEADINGS = 16, PORTRAIT_FRAME = 1; // face turned 22.5 degrees of
 const cache = new Map();
 export function bakePortrait(key, frame = 0) {
   const id = `${key}:${frame}`;
-  if (!cache.has(id)) cache.set(id, bakeModel(PORTRAITS[key](frame), PORTRAIT_HEADINGS)[PORTRAIT_FRAME]);
+  if (!cache.has(id)) cache.set(id, bakeFrame(prepareModel(PORTRAITS[key](frame)), PORTRAIT_FRAME, PORTRAIT_HEADINGS)); // the one heading shown (bakeModel(...)[1], byte for byte)
   return cache.get(id);
 }

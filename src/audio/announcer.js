@@ -4,6 +4,10 @@ import { BOSS } from '../series/bosses.js';
 const isBoss = c => c?.stats?.driver === BOSS.driver; // King Cinder, in a series finale
 import { standings } from '../game/race.js';
 
+// The line Mel opens a race with (said on the grid, before the countdown): King Cinder on the grid gets boss_enter,
+// a series' first race the season opener, any other race the track intro. seriesRace: the series race index, or null.
+export const introTrigger = (race, seriesRace = null) => (race.cars.some(isBoss) ? 'boss_enter' : seriesRace === 0 ? 'season_start' : 'intro');
+
 // "Big Mouth" Mel Mangano's brain. Pure: it watches the race (events plus snapshots) and returns at most one
 // line per call, chosen by priority, chance and cooldown from per-trigger shuffle bags that never repeat a
 // line until every other line of that trigger has been said. The voice and captions are someone else's job.

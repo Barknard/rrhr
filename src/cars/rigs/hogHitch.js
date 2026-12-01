@@ -78,14 +78,18 @@ export const hogHitch = {
   sets: { bike: partSet(bike, LEAN_STEPS), sidecar: partSet(sidecar), frame: partSet(frame), gunner: partSet(gunner),
     front: tyre(5, 2), rear: tyre(5.5, 3), car: tyre(4, 2) },
   pose(anim, car, t) {
-    const b = bodyOffset(anim, { travel: 0.8, lean: 0.3 });
+    const b = bodyOffset(anim, { travel: 0.8 });
     const into = Math.max(-1, Math.min(1, -anim.lean / 0.06)); // leaning into the turn: toward the inside
     const lean = Math.round((LEAN_STEPS - 1) / 2 - into * ((LEAN_STEPS - 1) / 2));
     const fv = wheelVariant(anim, 5, t), rv = wheelVariant(anim, 5.5, t), cv = wheelVariant(anim, 4, t);
+    // the bike's wheels stay on its forks and swingarm as it leans: each hub is where the bike's roll takes it (the wheel
+    // sprites themselves stay upright: a leaning wheel would be 7 more baked tyres)
+    const roll = (lean - (LEAN_STEPS - 1) / 2) * ((2 * LEAN_MAX) / (LEAN_STEPS - 1)), hub = r => [-5 - Math.ceil(r) * Math.sin(roll), Math.ceil(r) * (Math.cos(roll) - 1)];
+    const [fy, fz] = hub(5), [ry, rz] = hub(5.5);
     return [
       { set: 'bike', variant: lean, ox: b.ox, oy: -5, oz: Math.max(0, b.oz) },
-      { set: 'front', variant: fv, ox: 14, oy: -5, dh: steerAngle(anim) },
-      { set: 'rear', variant: rv, ox: -12, oy: -5 },
+      { set: 'front', variant: fv, ox: 14, oy: fy, oz: fz, dh: steerAngle(anim) },
+      { set: 'rear', variant: rv, ox: -12, oy: ry, oz: rz },
       { set: 'frame', ox: 0, oy: 1 + b.oy / 2, oz: Math.max(0, b.oz) },
       { set: 'sidecar', ox: b.ox + 1, oy: 7 + b.oy, oz: b.oz },
       { set: 'car', variant: cv, ox: 2, oy: 11 },

@@ -50,7 +50,7 @@ export const stomper = {
   stride: (4 * STOMPER_REACH) / VOX, // tiles per gait cycle: exactly what a planted foot covers, so no skating
   sets: { torso: partSet(torso), leg: partSet(leg, GAIT_PHASES) },
   pose(anim, car, t) {
-    const b = bodyOffset(anim, { travel: 0.5, lean: 0.8 });
+    const b = bodyOffset(anim, { travel: 0.5 });
     const moving = Math.abs(anim.vF) > 0.3;
     const step = moving ? Math.abs(Math.sin(anim.gait * Math.PI * 2)) : 0; // the torso rises with each tripod's push
     return [

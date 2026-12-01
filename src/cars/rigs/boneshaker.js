@@ -52,7 +52,7 @@ export const boneshaker = {
   tilt: { body: 'body', pz: 2, unsprung: ['wheel'] }, // body pitch variants (tilt.js)
   sets: { body: partSet(body), wheel: tyre(7, 5, { rim: 0xb48bff, spoke: 0x8a5ad8 }) },
   pose(anim, car, t) {
-    const b = bodyOffset(anim, { travel: 1.6, lean: 1.6 });
+    const b = bodyOffset(anim, { travel: 1.6 });
     return [
       { set: 'body', ox: b.ox, oy: b.oy, oz: b.oz + 6 },
       ...fourWheels(anim, t, { rearSet: 'wheel', frontSet: 'wheel', rx: -12, ry: 12, rr: 7, fx: 11, fy: 12, fr: 7 }),

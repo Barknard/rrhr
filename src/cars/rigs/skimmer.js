@@ -50,7 +50,7 @@ export const skimmer = {
   tilt: { body: 'hull', pz: 3, unsprung: ['skirt'] }, // body pitch variants (tilt.js)
   sets: { hull: partSet(hull), skirt: partSet(skirt, 4), fan: fan(7, 4, { cage: 0x3a3f4a, depth: 2 }) },
   pose(anim, car, t) {
-    const b = bodyOffset(anim, { travel: 0.6, lean: 1.4 });
+    const b = bodyOffset(anim, { travel: 0.6 });
     const float = Math.round(Math.sin(t * 5) * 0.7);
     const fanAngle = t * (10 + Math.max(0, anim.throttle) * 26), fanRate = 10 + Math.max(0, anim.throttle) * 26;
     return [

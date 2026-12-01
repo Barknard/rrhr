@@ -2,11 +2,13 @@ import { TRACKS, SERIES } from './track/tracks.js';
 import { buildTrack } from './track/buildTrack.js';
 import { vehicleStats, driverDef } from './series/bosses.js';
 import { createSeriesFlow } from './series/flow.js';
-import { TRANSMISSIONS, drawTransmission } from './ui/transmission.js';
+import { TRANSMISSIONS, drawTransmissionFrame } from './ui/transmission.js';
+import { createTransmissionVoice, startTransmission } from './ui/transmissionVoice.js';
 import { stickDrive } from './game/stick.js';
 import { softLayout, createTouchControls, isPortrait, createFullscreenAsker, padClearX } from './game/touch.js';
 import { RIGS } from './cars/rigs/index.js';
-import { bakeRig } from './cars/rigs/rig.js';
+import { bakeRig, bakedRig } from './cars/rigs/rig.js';
+import { rigsReady, warmRace, warm, hold } from './cars/rigs/baker.js';
 import { createAnim, stepAnim, feedAnim } from './cars/anim.js';
 import { bakeWorld, KIND } from './render/world/bakeWorld.js';
 import { createWorldCache, workerBake } from './game/worlds.js';
@@ -18,6 +20,8 @@ import { drawHud, resultsHint as quickHint, afterRaceTap } from './render/hud.js
 import { COLOR, TIMING, LAYOUT, tint, drawStyled, styledWidth } from './ui/theme.js';
 import { createCamera, scaleForWindow, introFocus, VIEW_W, VIEW_H } from './game/camera.js';
 import { createIntroHold, hearIntro, stepIntroHold, skipIntro, holding } from './game/introHold.js';
+import { createBossLines, kingCinderFirst, drawBossTalking, BOSS_DRIVER, KING_ON_GRID } from './game/bossIntro.js';
+import { drawCaption } from './ui/drawScreens.js';
 import { gridToScreen } from './core/iso.js';
 import { createInput } from './game/input.js';
 import { createPads, padState, padDrives, routePresses, padOverride } from './game/gamepad.js';
@@ -32,8 +36,9 @@ import { bonusBanner, eventBanner } from './render/weapons/index.js';
 import { createFrontEnd } from './ui/frontEnd.js';
 import { createAudio } from './audio/audioPlayer.js';
 import { createVoice } from './audio/voice.js';
-import { soundsForEvents, engineFor, engineMix, musicFor, RACE_SFX } from './audio/soundMap.js';
-import { portraitCanvas, createShowcase } from './ui/showcase.js';
+import { soundsForEvents, engineFor, engineMix, createGrind, musicFor, RACE_SFX } from './audio/soundMap.js';
+import { introTrigger } from './audio/announcer.js';
+import { portraitCanvas, bakePortraits, createShowcase } from './ui/showcase.js';
 import { createMinimap } from './render/minimap.js';
 import { createOnline, playerIdFrom } from './net/online.js';
 import { enterLobby, setLobbySeats, setJoinError, enterVs, weaponChoices } from './ui/screens.js';
@@ -95,6 +100,7 @@ let hushed = false; // the race is paused: everything waits
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.suspend(); else if (!hushed) audio.resume(); });
 let throttleNow = 0; // the player's throttle this step, for the engine's note
 let introHold = null; // offline, the race waits before its countdown while Mel reads the intro and the camera tours the course
+const bossLines = createBossLines(); // King Cinder's say before the finale (game/bossIntro.js)
 const fe = createFrontEnd(screen, { onLeave: () => { location.href = 'about:blank'; }, audio, voice });
 fe.setTouch(touchMode);
 const FAST = fastFactor(location.hostname, location.search); // debug only: run races 4x for play-testing a series
@@ -119,8 +125,11 @@ const worlds = createWorldCache({
   },
 });
 worlds.prefetch(QUICK_TRACK);
-let slagWorld = null; // the flyover behind the series title card draws Slag Pit, baked at page load
-worlds.get(QUICK_TRACK).then(w => { slagWorld = w; }).catch(() => {});
+// The flyover behind the series title card draws Slag Pit: held from the series start until a race on another track
+// starts. Only the world in play and, in a series, the next course's stay held (ensureWorld), so a series never keeps
+// a third world (each is 125-190 MB).
+let slagWorld = null, nextKey = null; // nextKey: the series' next course, baking while this one races
+worlds.get(QUICK_TRACK).catch(() => {});
 
 // While the world finishes baking: a "get ready" card that keeps moving (the bake no longer blocks the page).
 let loadT = 0;
@@ -137,6 +146,8 @@ function drawLoadingCard(dt) {
 
 async function ensureWorld(key) {
   world = await worlds.get(key);
+  worlds.keepOnly(key, ...(series && nextKey ? [nextKey] : []));
+  if (slagWorld !== world) slagWorld = null;
   prepSprites();
 }
 function prepSprites() {
@@ -169,11 +180,22 @@ async function startScene(raceObj, mySeat, key = QUICK_TRACK, trk = key === QUIC
   fe.suspend();
   track = trk;
   minimap = createMinimap(track, { w: 120, h: 76 });
+  // the cars bake in the background baker's worker (cars/rigs/baker.js) while the world loads; the race waits for
+  // their base sprites on the loading card, then their tilt and damage sprites follow in the background
+  const keys = raceObj.cars.map(c => c.key), rigs = keys.map(k => RIGS[k]);
+  hold('race', rigs); hold('next', []); warmed = ''; // the last race's cars that are not in this one are let go
+  const carsReady = rigsReady(rigs);
+  // the portraits this race can show (the HUD's driver, open and blinking; King Cinder's four when he talks on the grid)
+  // are built now, behind the loading card, instead of on the race's first frame and three seconds in
+  const myFace = raceObj.cars[Math.max(0, mySeat)].stats.driver, kingOn = KING_ON_GRID && !net && raceObj.cars.some(c => c.stats.driver === BOSS_DRIVER);
+  const facesReady = bakePortraits([[myFace, 0], [myFace, 1], ...(kingOn ? [0, 1, 2, 3].map(f => [BOSS_DRIVER, f]) : [])]);
   await ensureWorld(key);
   warmScars(world, track); // a clean track for this race, and the mark writers compiled before the first blast
-  const keys = raceObj.cars.map(c => c.key);
-  if (keys.some(k => !RIGS[k].baked)) { loading(`LOADING ${keys.map(k => vehicleStats(k).name).join(' - ')}`); await nextFrame(); }
-  for (const k of keys) RIGS[k].baked = bakeRig(RIGS[k]);
+  if (rigs.some(r => !bakedRig(r))) { loading(`LOADING ${keys.map(k => vehicleStats(k).name).join(' - ')}`); await nextFrame(); }
+  await carsReady;
+  await facesReady;
+  for (const k of keys) RIGS[k].baked = bakeRig(RIGS[k]); // (in already; where there is no worker, baked here)
+  warmRace(rigs);
   race = raceObj;
   player = race.cars[Math.max(0, mySeat)];
   loadout = { ...player.loadout };
@@ -181,16 +203,12 @@ async function startScene(raceObj, mySeat, key = QUICK_TRACK, trk = key === QUIC
   fx = createFx();
   vehicles = race.cars.map(car => ({ car, rig: RIGS[car.key], baked: RIGS[car.key].baked, anim: createAnim() }));
   flash(`${vehicleStats(player.key).name} - ${WEAPONS[loadout.forward].name} + ${WEAPONS[loadout.drop].name}`, 3);
-  introHold = null;
+  skipIntro(introHold); introHold = null; // (a restart mid-intro: the old one's late line changes nothing)
   if (net?.role !== 'guest') { // guests get the host's lines; with King Cinder on the grid, Mel announces him instead
-    const boss = race.cars.some(c => c.stats.driver === 'kingCinder');
-    const intro = fe.announcer.say(boss ? 'boss_enter' : 'intro', { track: track.def.name, last: race.cars[race.cars.length - 1].name });
-    let readSecs = 0;
-    if (intro) { readSecs = fe.caption(intro.text); if (net) net.session.caption(intro.text); }
-    // Offline, the countdown waits for Mel to finish the intro while the camera tours the course (game/introHold.js);
-    // with no voice to wait for it starts at once, or once his caption has been read.
-    if (intro && !net) hearIntro(introHold = createIntroHold({ track, car: player, readSecs }), onStart => fe.talk(intro, onStart));
-    else if (intro) fe.speak(intro);
+    const boss = race.cars.find(c => c.stats.driver === BOSS_DRIVER);
+    if (boss && !net) { // offline, the King has his say first, then Mel and the tour (game/bossIntro.js)
+      const hold = introHold = kingCinderFirst({ track, car: player, boss, lines: bossLines, audio, settings: () => fe.state.settings, hush: fe.hush, then: () => melIntro(true, hold) });
+    } else melIntro(!!boss);
   }
   audio.preload([...RACE_SFX, engineFor(player.key)]);
   finishedFor = 0;
@@ -198,12 +216,25 @@ async function startScene(raceObj, mySeat, key = QUICK_TRACK, trk = key === QUIC
   mode = 'race';
 }
 
+// Mel's race intro (the boss's entrance, a series opener, or the track's: audio/announcer.js introTrigger); hold: the
+// finale's, King Cinder done with it.
+function melIntro(boss, hold = null) {
+  const intro = fe.announcer.say(introTrigger(race, series?.series.race ?? null), { track: track.def.name, last: race.cars[race.cars.length - 1].name });
+  let readSecs = 0;
+  if (intro) { readSecs = fe.caption(intro.text); if (net) net.session.caption(intro.text); }
+  // Offline, the countdown waits for Mel to finish the intro while the camera tours the course (game/introHold.js);
+  // with no voice to wait for it starts at once, or once his caption has been read.
+  if (intro && !net) hearIntro(introHold = Object.assign(hold ?? createIntroHold({ track, car: player }), { readSecs }), onStart => fe.talk(intro, onStart));
+  else if (intro) fe.speak(intro);
+  else skipIntro(hold);
+}
+
 // Enter, Space, a click or a tap during the intro tour: Mel stops and the countdown starts.
 function skipTour() { if (skipIntro(introHold)) fe.hush(); }
 
 function toMenu() {
   pm = null;
-  if (holding(introHold)) fe.hush(); // quit mid-intro: Mel doesn't follow you to the menu
+  if (skipIntro(introHold)) fe.hush(); // quit mid-intro: Mel (or the King) doesn't follow you to the menu
   fe.announcer.save();
   race = null;
   mode = 'menu';
@@ -403,7 +434,10 @@ function render() {
   const tl = viewTopLeft();
   const sh = fx.shake ? Math.round((Math.random() - 0.5) * fx.shake) : 0, sv = fx.shake ? Math.round((Math.random() - 0.5) * fx.shake) : 0;
   drawScene(ctx, { race, world, frame, cam: { x: tl.x + sh, y: tl.y + sv }, t, fx, sprites, vehicles, vdraw, viewW: VIEW_W, viewH: VIEW_H });
-  if (introHold) return; // the course tour: no tags or HUD over a view far from the cars (Mel's caption still shows)
+  if (introHold) { // the course tour: no tags or HUD over a view far from the cars (Mel's caption still shows)
+    drawBossTalking(ctx, introHold, t, { portrait: portraitCanvas, drawCaption, place: { x: 236, w: VIEW_W - 244 }, captions: fe.state.settings.captions });
+    return;
+  }
   drawNameTags(tl);
   const resultsHint = series ? (finishedFor >= TIMING.seriesResultsSecs ? SERIES_HINT[touchMode ? 'touch' : padMode ? 'pad' : 'keys'] : ' ') : net ? undefined : quickHint(touchMode, padMode);
   drawHud(ctx, { race, player, banner, t, portrait: portraitCanvas(player.stats.driver, t % 3.2 > 3 ? 1 : 0), minimap, resultsHint, pad: padMode && !touchMode,
@@ -425,6 +459,7 @@ function seriesStep(r) {
   if (r.screen === 'store') { fe.showStore(r.view); return; } // between races: the store, then next() again
   if (r.transmission) { playTransmission(r.transmission, () => seriesStep(series.next())); return; }
   const { track: key, nextTrack, entrants } = r.race;
+  nextKey = nextTrack;
   seriesIds = entrants.map(e => e.id);
   const grid = entrants.map(e => ({ driver: e.driver, vehicle: e.vehicle, upgrades: e.upgrades, human: !!e.isPlayer, loadout: e.isPlayer ? { ...loadout } : undefined }));
   newRace(grid, key).then(() => { if (nextTrack) worlds.prefetch(nextTrack); }); // the next course bakes while this one races
@@ -441,7 +476,7 @@ function seriesAfterRace() {
 }
 
 // ---------- the transmission ----------
-let trans = null; // { script, t, then }
+let trans = null; // the transmission playing (ui/transmission.js createTransmissionRun) and then, what follows it
 const transShow = createShowcase(), flyFx = createFx();
 let flyRace = null;
 const transAssets = {
@@ -465,17 +500,19 @@ const transAssets = {
     c.drawImage(v.canvas, Math.round(VIEW_W / 2 - v.anchor * k), Math.round(VIEW_H * 0.62 - v.anchor * k), size, size);
   },
 };
+const cinderVoice = createTransmissionVoice({ audio, hush: fe.hush }); // he speaks his lines (ui/transmissionVoice.js)
 function playTransmission(name, then) {
+  warm([RIGS.slaghog]); // its turntable comes seconds in: baked in the background by then
   fe.suspend();
   fe.transition(fromScreen, 'transmission');
   transAssets.name = driverDef(series?.series.player.driver)?.short.toUpperCase() ?? 'DRIVER';
-  trans = { script: TRANSMISSIONS[name], t: 0, then };
+  trans = startTransmission(name, TRANSMISSIONS[name], { player: transAssets.name, driver: series?.series.player.driver, voice: cinderVoice, voiceOn: fe.state.settings.voice, bossLines });
+  trans.then = then;
   fromScreen = 'transmission';
   mode = 'transmission';
 }
-const transEnd = () => trans.script[trans.script.length - 1].at;
-// Enter, Esc or a click: cut to the closing static, then on.
-function skipTransmission() { if (trans && !fe.locked) trans.t = Math.max(trans.t, transEnd()); }
+// Enter, Esc or a click: he falls silent, cut to the closing static, then on.
+function skipTransmission() { if (trans && !fe.locked) trans.skip(); }
 
 // Taps and clicks the game owns: the pause overlay resumes, a transmission skips, a finished series race moves on,
 // and a finished quick race goes back to pick a new combo (like Esc: a phone has no keys).
@@ -532,6 +569,7 @@ function frameStep(dt) {
   if (upright() && mode === 'race' && !net && !pm && race?.phase !== 'finished') paused = true; // turned upright: offline play waits
   if (mode === 'menu') {
     menuOnline();
+    if (fe.state.screen === 'vs') warmGrid([fe.state.player, ...fe.state.vs.rivals].map(c => c?.vehicle));
     const out = fe.frame(dt);
     for (const a of out.actions) { onlineAction(a); seriesAction(a); }
     if (out.start) fromScreen = 'vs'; // (a series sets its own: the transmission comes first)
@@ -545,10 +583,10 @@ function frameStep(dt) {
   } else if (mode === 'loading') {
     drawLoadingCard(dt);
   } else if (mode === 'transmission') {
-    trans.t += dt;
-    drawTransmission(ctx, trans.script, Math.min(trans.t, transEnd()), transAssets);
+    trans.step(dt);
+    drawTransmissionFrame(ctx, trans.frame(), trans.time, transAssets);
     fe.drawTransition(dt);
-    if (trans.t >= transEnd()) { const then = trans.then; trans = null; mode = 'loading'; then(); }
+    if (trans.done) { const then = trans.then; trans = null; mode = 'loading'; then(); }
   } else if (mode === 'race' && (paused || (pm && !net))) {
     acc = 0;
     render();
@@ -573,17 +611,30 @@ function frameStep(dt) {
     drawStyled(ctx, 'TURN YOUR PHONE', VIEW_W / 2, LAYOUT.pause.titleY - 20, 'title', 'gold', { align: 'center' });
     drawStyled(ctx, 'SIDEWAYS', VIEW_W / 2, LAYOUT.pause.hintY - 10, 'title', 'gold', { align: 'center' });
   }
-  soundFrame();
+  soundFrame(dt);
 }
 
-// Music for where we are, the player's engine and the lava bed in a race, and silence while a race is paused.
-function soundFrame() {
+// The VS screen shows the grid: its cars start baking in the background now, so the race start rarely waits.
+let warmed = '';
+function warmGrid(keys) {
+  if (keys.join() === warmed) return;
+  warmed = keys.join();
+  const rigs = keys.map(k => RIGS[k]).filter(Boolean);
+  hold('next', rigs);
+  warmRace(rigs);
+}
+
+// Music for where we are, the player's engine, wall grind and the lava bed in a race, and silence while a race is paused.
+const grind = createGrind(); // the wall grind, held through the step-to-step flicker of contact
+function soundFrame(dt) {
   const hush = mode === 'race' && (paused || (!!pm && !net));
   if (hush !== hushed) { hushed = hush; if (hush) audio.suspend(); else if (!document.hidden) audio.resume(); }
   const racing = mode === 'race' && race && player;
   audio.music(musicFor(racing ? 'race' : 'menu', track?.def?.name));
   if (racing && race.phase !== 'finished') audio.loop('engine', engineFor(player.key), engineMix(player, throttleNow));
   else audio.stopLoop('engine');
+  const rub = grind(racing && race.phase !== 'finished' ? player : null, dt); // the player's car rubbing a wall
+  if (rub) audio.loop('scrape', 'scrape', rub); else audio.stopLoop('scrape');
   if (racing) audio.loop('lava', 'lava_amb', { gain: 0.3 }); else audio.stopLoop('lava');
 }
 const controls = createTouchControls(document.body, input, window, openPauseMenu);
@@ -656,6 +707,7 @@ if (debugEnabled(location.hostname, location.search)) window.rrhr = {
   get race() { return race; }, get player() { return player; }, get world() { return world; }, get track() { return track; }, input,
   get mode() { return mode; }, fe, audio, voice, get net() { return net; }, online, get series() { return series; }, get trans() { return trans; },
   get camera() { return camera; }, get fx() { return fx; }, // headless looks place the view and settle the effects
+  get introHold() { return introHold; },
 
   render: () => render(), update: dt => update(dt ?? STEP), newRace, frameStep: dt => frameStep(dt ?? STEP),
   skipTransmission, seriesAfterRace: () => { finishedFor = Math.max(finishedFor, TIMING.seriesResultsSecs); seriesAfterRace(); },

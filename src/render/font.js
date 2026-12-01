@@ -1,4 +1,4 @@
-import { drawSmall, smallWidth } from './smallFont.js';
+import { drawSmall, smallWidth, glyphFont, glyphSpriteTarget, drawGlyphSprites } from './smallFont.js';
 
 // Scale 1 is the 5x7 font (smallFont.js); bigger scales scale up this 3x5 font, drawn pixel by pixel with a drop shadow.
 const GLYPHS = {
@@ -14,13 +14,17 @@ const GLYPHS = {
   '&': '010101010101011', '(': '010100100100010', ')': '010001001001010',
 };
 
+const FONT = glyphFont(GLYPHS, 3, 5, 4); // the same glyphs as sprites (smallFont.js drawGlyphSprites)
+
 export const textWidth = (str, scale = 1) => (scale === 1 ? smallWidth(str) : (String(str).length * 4 - 1) * scale);
 
 export function drawText(ctx, str, x, y, color, shadow = '#000', scale = 1) {
   if (scale === 1) { drawSmall(ctx, str, x, y, color, shadow); return; }
   str = String(str).toUpperCase();
+  const doc = glyphSpriteTarget(ctx, x, y);
   for (const [dx, col] of shadow ? [[scale, shadow], [0, color]] : [[0, color]]) {
     ctx.fillStyle = col;
+    if (doc && drawGlyphSprites(ctx, doc, FONT, str, x + dx, y + dx, scale)) continue;
     for (let i = 0; i < str.length; i++) {
       const g = GLYPHS[str[i]] || GLYPHS[' '];
       for (let b = 0; b < 15; b++) {

@@ -20,6 +20,7 @@ export const MAX_LAG = 1.7;         // rad: it never trails the simulation headi
 const SNAP_LAG = 2.6;               // a jump bigger than this is a teleport (a guest joining late), not a spin
 export const PITCH_STEP = 0.2;      // rad per baked body pitch step (tilt.js bakes -1, 0, +1)
 const STEP_ON = 0.6, STEP_OFF = 0.35; // hysteresis, in steps, so the body does not flicker between two sprites
+const ROLL_ON = 0.05, ROLL_OFF = 0.03; // tiles of lean: the body rolls out of the corner (tilt.js) past ROLL_ON, back under ROLL_OFF
 const DIVE = 0.06;                  // rad of body pitch per px of anim.pitch (braking dive, throttle squat)
 const LAND_KICK = 2.0;              // bob kick per px/s of landing speed (the springs compress)
 export const FLOP_TIME = 0.55;      // s for a bad landing's roll over and back onto the wheels
@@ -36,7 +37,7 @@ export function createAnim() {
     prevH: null, prevVz: 0,
     // reactions
     drawH: 0, flash: 0, hitPending: 0, jx: 0, jy: 0, droop: 0, landed: 0,
-    attitude: 0, tiltStep: 0, groundStep: 0, flip: 0, flipping: false, flopT: 0, hop: 0,
+    attitude: 0, tiltStep: 0, groundStep: 0, rollStep: 0, flip: 0, flipping: false, flopT: 0, hop: 0,
     hulk: false, hulkT: 0, hulkDz: 0, hulkVz: 0, groundZ: 0, out: false,
     spawnT: 0, dropPx: 0, ghost: false, damage: 0, // damage: the armour stage 0..3
   };
@@ -79,6 +80,13 @@ function quantize(angle, step) {
   const q = angle / PITCH_STEP;
   if (step === 0) return q > STEP_ON ? 1 : q < -STEP_ON ? -1 : 0;
   return step > 0 ? (q < STEP_OFF ? (q < -STEP_ON ? -1 : 0) : 1) : (q > -STEP_OFF ? (q > STEP_ON ? 1 : 0) : -1);
+}
+
+// The baked body roll (tilt.js ROLL_STEP) for a lean, with hysteresis: +1 rolls the top toward -y (lean < 0).
+export function rollOf(lean, step) {
+  const want = lean < 0 ? 1 : -1, m = Math.abs(lean);
+  if (step === want && m > ROLL_OFF) return step;
+  return m > ROLL_ON ? want : 0;
 }
 
 // ground(x, y): the track height at a point (optional; only a hulk wrecked in mid-air uses it, to fall).
@@ -168,6 +176,7 @@ export function stepAnim(a, car, dt, stride = 1, ground = null) {
   } else { a.flipping = false; a.flip = 0; a.hop = 0; }
   a.groundStep = a.flipping ? 0 : quantize(a.attitude, a.groundStep);
   a.tiltStep = a.flipping ? 0 : quantize(body, a.tiltStep);
+  a.rollStep = a.flipping ? 0 : rollOf(a.lean, a.rollStep);
 
   a.swingV += (-30 * a.swing - 4 * a.swingV - aF * 0.6) * dt; // cages, coffins, the bike's dangling bits
   a.swing = clamp(a.swing + a.swingV * dt, -1, 1);
@@ -192,7 +201,7 @@ export function stepAnim(a, car, dt, stride = 1, ground = null) {
 function respawned(a, h) {
   Object.assign(a, {
     hulk: false, hulkT: 0, hulkDz: 0, hulkVz: 0, drawH: h, prevH: h, jx: 0, jy: 0, bob: 0, bobV: 0, pitch: 0, lean: 0,
-    flip: 0, flipping: false, flopT: 0, hop: 0, attitude: 0, tiltStep: 0, groundStep: 0, droop: 0, airborne: false,
+    flip: 0, flipping: false, flopT: 0, hop: 0, attitude: 0, tiltStep: 0, groundStep: 0, rollStep: 0, droop: 0, airborne: false,
     spawnT: SPAWN_TIME, dropPx: DROP_PX, ghost: false,
   });
 }

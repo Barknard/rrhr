@@ -1,4 +1,4 @@
-import { drawSmall, smallWidth } from '../render/smallFont.js';
+import { drawSmall, smallWidth, glyphFont, glyphSpriteTarget, drawGlyphSprites } from '../render/smallFont.js';
 // The 3x5 pixel font from render/font.js plus the symbols the menus need (& + % " < > ( ) # = * $).
 // TODO(integration): fold the extra glyphs into render/font.js and drop this copy.
 const GLYPHS = {
@@ -15,6 +15,7 @@ const GLYPHS = {
   '>': '100010001010100', '(': '010100100100010', ')': '010001001001010', '#': '101111101111101', '=': '000111000111000',
   '*': '000101010101000', $: '011110010011110',
 };
+const FONT = glyphFont(GLYPHS, 3, 5, 4); // the same glyphs as sprites (smallFont.js drawGlyphSprites)
 export const hasGlyph = ch => Object.hasOwn(GLYPHS, String(ch).toUpperCase());
 
 export const textWidth = (str, scale = 1) => (scale === 1 ? smallWidth(str) : Math.max(0, String(str).length * 4 - 1) * scale);
@@ -23,8 +24,10 @@ export function drawText(ctx, str, x, y, color, shadow = '#000', scale = 1) {
   if (scale === 1) { drawSmall(ctx, str, x, y, color, shadow); return; }
   str = String(str).toUpperCase();
   x = Math.round(x); y = Math.round(y);
+  const doc = glyphSpriteTarget(ctx, x, y);
   for (const [dx, col] of shadow ? [[scale, shadow], [0, color]] : [[0, color]]) {
     ctx.fillStyle = col;
+    if (doc && drawGlyphSprites(ctx, doc, FONT, str, x + dx, y + dx, scale)) continue;
     for (let i = 0; i < str.length; i++) {
       const g = GLYPHS[str[i]] || GLYPHS[' '];
       for (let b = 0; b < 15; b++) if (g[b] === '1') ctx.fillRect(x + (i * 4 + (b % 3)) * scale + dx, y + ((b / 3) | 0) * scale + dx, scale, scale);

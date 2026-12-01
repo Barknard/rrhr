@@ -66,7 +66,7 @@ export const widowmaker = {
   stride: (4 * WIDOW_REACH) / VOX,
   sets: { hull: partSet(hull), legL: partSet(v => leg(v, -1), GAIT_PHASES), legR: partSet(v => leg(v, 1), GAIT_PHASES) },
   pose(anim, car, t) {
-    const b = bodyOffset(anim, { travel: 0.5, lean: 1.2 });
+    const b = bodyOffset(anim, { travel: 0.5 });
     const hover = Math.round(9 + Math.sin(t * 3.1) * 1.5);
     const cycle = Math.abs(anim.vF) > 0.3 ? anim.gait : t * 0.5; // parked: the legs keep shifting restlessly
     return [

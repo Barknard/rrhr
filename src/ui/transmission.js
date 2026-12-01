@@ -6,6 +6,9 @@
 //   assets.name                     the player's driver, for {name}
 //   assets.makeCanvas(w, h)         optional; defaults to document.createElement('canvas')
 // Purely visual: Math.random is never used, the noise is a hash of the time, so the race stays deterministic.
+// He speaks his head shots in his own voice (createTransmissionRun below; transmissionVoice.js in the browser): a
+// head shot then lasts as long as he talks, his words type out as he says them, and his jaw moves only while his
+// voice sounds. With the voice off, or a recording that will not play, the fixed timeline below is the timing.
 import { LINES } from '../audio/lines.js';
 import { drawText, textWidth } from './uiFont.js';
 import { TEXT, COLOR, rgba, tint } from './theme.js';
@@ -18,28 +21,35 @@ const LEVELS = 6; // colour levels per channel after posterising
 
 const say = line => line.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim(); // drop the ElevenLabs tags
 
+// His spoken head lines, tags and all (the tags go to ElevenLabs, never on screen). `node tools/elevenlabs.mjs boss`
+// records each in his voice, one whole take per driver: assets/audio/boss/kingCinder/tx_<key>_<driver>.mp3.
+export const CINDER_SAYS = { intro1: LINES.cinder_intro[0], intro6: LINES.cinder_intro[5], taunt1: LINES.cinder_taunt[0] };
+
 export const TRANSMISSIONS = {
   seriesIntro: [
     { at: 0, shot: 'boot', text: 'INCOMING TRANSMISSION...' },
     { at: 1.4, shot: 'boot', text: 'SIGNAL ACQUIRED' },
     { at: 2.4, shot: 'title', text: 'THE SLAG CIRCUIT' },
-    { at: 6.4, shot: 'head', text: say(LINES.cinder_intro[0]) },
-    { at: 10.6, shot: 'head', text: say(LINES.cinder_intro[5]) },
+    { at: 6.4, shot: 'head', says: 'intro1', text: say(CINDER_SAYS.intro1) },
+    { at: 10.6, shot: 'head', says: 'intro6', text: say(CINDER_SAYS.intro6) },
     { at: 14.8, shot: 'ride', text: 'THREAT LEVEL: MOLTEN' },
     { at: 18.4, shot: 'end', text: 'TRANSMISSION ENDS' },
     { at: 20, shot: 'end' }, // the static cut; the transmission is over
   ],
   finaleTaunt: [
     { at: 0, shot: 'boot', text: 'INCOMING TRANSMISSION...' },
-    { at: 0.8, shot: 'head', text: say(LINES.cinder_taunt[0]) },
+    { at: 0.8, shot: 'head', says: 'taunt1', text: say(CINDER_SAYS.taunt1) },
     { at: 4.6, shot: 'ride', text: 'THREAT LEVEL: MOLTEN' },
     { at: 6.8, shot: 'end', text: 'TRANSMISSION ENDS' },
     { at: 8, shot: 'end' },
   ],
 };
+// The transmissions that also carry one of his ten recorded lines (bossIntro.js createBossLines): a second head shot
+// right after his written one.
+export const WITH_BOSS_LINE = new Set(['finaleTaunt']);
 
-// Where a transmission is at time t (seconds): the shot, its full text ({name} filled in), the part typed so far,
-// whether King Cinder's jaw is open, the seconds into this beat, and whether it has finished.
+// Where a transmission is at time t (seconds) on its fixed timeline: the shot, its full text ({name} filled in), the
+// part typed so far, whether King Cinder's jaw is open, the seconds into this beat, and whether it has finished.
 export function transmissionAt(script, t, name = 'DRIVER') {
   let i = 0;
   while (i + 1 < script.length && script[i + 1].at <= t) i++;
@@ -49,6 +59,143 @@ export function transmissionAt(script, t, name = 'DRIVER') {
   const typing = typed.length < text.length;
   const jawOpen = beat.shot === 'head' && typing && Math.floor(since * JAW_HZ) % 2 === 0;
   return { shot: beat.shot, text, typed, jawOpen, since, index: i, done: i === script.length - 1 && t >= beat.at };
+}
+
+// ---- his voice ----
+// A recording's loudness, for the jaw and the typing: 50 ms windows, each sounding or not. Pure.
+//   samples: the decoded mono samples; offset: where playback starts in the file (audioPlayer.js speechSpan skips the
+//   quiet a recording opens with). -> { step, offset, on: [0|1 per window], cum: [sounding windows before k], last }
+export const ENV_STEP = 0.05, VOICE_LEAD = 0.02; // (audioPlayer.js starts a voice line VOICE_LEAD after scheduling it)
+const SOUNDING = 0.05; // a window sounds when its loudness is over this share of the line's loudest (measured on his
+// 34 takes: the last such window ends within ~0.15 s of his last audible sound; at 0.12, up to 0.5 s early)
+export function envelopeOf(samples, sampleRate, offset = 0) {
+  const n = Math.max(1, Math.round(sampleRate * ENV_STEP)), rms = [];
+  for (let i = 0; i < samples.length; i += n) {
+    let s = 0;
+    const end = Math.min(samples.length, i + n);
+    for (let k = i; k < end; k++) s += samples[k] * samples[k];
+    rms.push(Math.sqrt(s / Math.max(1, end - i)));
+  }
+  const peak = rms.reduce((a, v) => Math.max(a, v), 1e-6), on = rms.map(v => (v > peak * SOUNDING && v > 0.005 ? 1 : 0)), cum = [0];
+  on.forEach(v => cum.push(cum[cum.length - 1] + v));
+  return { step: ENV_STEP, offset, on, cum, last: on.lastIndexOf(1) };
+}
+// His voice f seconds into the file: sounding? And the share of his sounding time already said (the typing).
+export const soundingAt = (env, f) => { const k = Math.floor(f / env.step); return k >= 0 && k < env.on.length && env.on[k] === 1; };
+export function saidShare(env, f) {
+  const total = env.cum[env.cum.length - 1];
+  if (!total) return 1;
+  const k = Math.floor(f / env.step);
+  if (k < 0) return 0;
+  if (k >= env.on.length) return 1;
+  return Math.min(1, (env.cum[k] + env.on[k] * (f / env.step - k)) / total);
+}
+
+// One transmission as it plays, with or without his voice. Pure: main.js steps it with game time.
+//   script   TRANSMISSIONS[name]
+//   name     the player's driver for {name}; driver: its key, for his recordings
+//   voice    null (voice off), or { play(beat, driver, onStart) -> a promise that settles when his line is over, cut
+//            or not playable (onStart(secs): it sounds now, for secs), stop(), envelope(beat, driver) -> envelopeOf
+//            or null (not decoded yet: the jaw flaps and the words type evenly over his line instead), now() (optional)
+//            -> seconds on a real clock, so the words and the jaw follow his voice even when a long frame is clamped }
+//   extra    a promise of one of his ten lines ({ id, text, file }), or null: a second head shot after his written
+//            one, if it arrives before that shot is over
+// A head shot with his voice lasts until his line is over plus VOICE_BEAT (never cut mid-word); every later shot
+// moves with it. Without his voice a shot keeps its fixed length and the words type at TYPE_CPS, as before.
+export const VOICE_BEAT = 0.7;  // s: the head shot holds this long after his last word
+export const VOICE_WAIT = 1.5;  // s: his line has not started by now (it will not load): the shot plays as text
+export const VOICE_GRACE = 1.5; // s: his line ran this long past its length without ending: move on regardless
+export const EXTRA_HOLD = 1.2;  // s: the extra line's shot, as text: its typing time plus this
+export function createTransmissionRun(script, { name = 'DRIVER', driver = null, voice = null, extra = null } = {}) {
+  const beats = script.map((b, i) => ({ ...b, dur: i + 1 < script.length ? script[i + 1].at - b.at : 0 }));
+  const lastHead = beats.map(b => b.shot).lastIndexOf('head');
+  const run = { beats, i: 0, t: 0, time: 0, done: false, v: null, log: [] };
+  let token = 0;
+  const note = (e, o = {}) => run.log.push({ e, beat: run.i, time: +run.time.toFixed(3), ...o });
+
+  if (extra && lastHead >= 0) {
+    Promise.resolve(extra).then(line => {
+      if (!line?.text || run.done || run.i > lastHead) return; // too late: that shot is gone
+      const text = say(line.text);
+      beats.splice(lastHead + 1, 0, { shot: 'head', bag: line.id ?? 'line', file: line.file, text, dur: text.length / TYPE_CPS + EXTRA_HOLD });
+    }, () => {});
+  }
+
+  function enter() {
+    const b = beats[run.i], mine = ++token;
+    run.t = 0;
+    run.v = null;
+    if (run.i === beats.length - 1) { run.done = true; return; }
+    if (b.shot !== 'head' || !voice || !(b.says || b.file)) return;
+    const v = run.v = { state: 'asked', startT: 0, startNow: 0, secs: 0, endT: 0 };
+    const over = () => {
+      if (mine !== token) return;
+      if (v.state === 'playing') { v.state = 'ended'; v.endT = run.t; note('ended'); } else if (v.state === 'asked') { v.state = 'failed'; note('failed'); }
+    };
+    note('asked', { line: b.says ?? b.bag });
+    Promise.resolve().then(() => voice.play(b, driver, secs => {
+      if (mine !== token || v.state !== 'asked') return;
+      Object.assign(v, { state: 'playing', startT: run.t, startNow: voice.now?.() ?? 0, secs });
+      note('started', { secs: +secs.toFixed(3) });
+    })).then(over, over);
+  }
+
+  // How long this beat lasts: Infinity while his line runs.
+  function length(b, v) {
+    if (!v || v.state === 'failed') return b.dur;
+    if (v.state === 'asked') {
+      if (run.t < VOICE_WAIT) return Infinity;
+      token++; voice.stop(); v.state = 'failed'; note('gave up'); // it never started: the fixed timing from here
+      return b.dur;
+    }
+    if (v.state === 'playing') {
+      if (run.t < v.startT + v.secs + VOICE_GRACE) return Infinity;
+      token++; voice.stop(); v.state = 'ended'; v.endT = run.t; note('cut (no end)');
+    }
+    return v.endT + VOICE_BEAT; // (from when his voice really ended)
+  }
+
+  run.step = dt => {
+    if (run.done) return run;
+    run.time += dt; run.t += dt;
+    for (let guard = 0; !run.done && guard <= beats.length; guard++) {
+      const len = length(beats[run.i], run.v);
+      if (run.t < len) break;
+      const carry = run.t - len;
+      run.i++; enter();
+      if (!run.done) run.t = carry;
+    }
+    return run;
+  };
+
+  // What to show now, in transmissionAt's shape (plus voiced: his voice drives this shot; bag: the extra line's id).
+  run.frame = () => {
+    const b = beats[run.i], v = run.v, t = run.t;
+    const text = (b.text ?? '').replaceAll('{name}', name);
+    let typed = text.slice(0, Math.floor(t * TYPE_CPS));
+    let jawOpen = b.shot === 'head' && typed.length < text.length && Math.floor(t * JAW_HZ) % 2 === 0;
+    if (v?.state === 'asked') { typed = ''; jawOpen = false; } // a moment while his line loads
+    else if (v && (v.state === 'playing' || v.state === 'ended')) {
+      const into = voice.now ? voice.now() - v.startNow : t - v.startT, env = voice.envelope?.(b, driver) ?? null;
+      const f = into - VOICE_LEAD + (env?.offset ?? 0);
+      const share = into < 0 ? 0 : env ? saidShare(env, f) : Math.min(1, into / Math.max(0.1, v.secs - 0.1));
+      typed = text.slice(0, v.state === 'ended' ? text.length : Math.round(share * text.length));
+      const live = v.state === 'playing' && into >= 0 && (env ? soundingAt(env, f) : into < v.secs - 0.1);
+      jawOpen = live && Math.floor(into * JAW_HZ) % 2 === 0;
+    }
+    return { shot: b.shot, text, typed, jawOpen, since: t, index: run.i, done: run.done, voiced: !!v && v.state !== 'failed', bag: b.bag ?? null };
+  };
+
+  // A skip: silence him and cut to the closing static.
+  run.skip = () => {
+    if (run.done) return;
+    token++; voice?.stop();
+    note('skipped');
+    run.i = beats.length - 1; run.t = 0; run.v = null; run.done = true;
+  };
+
+  enter();
+  return run;
 }
 
 // ---- drawing ----
@@ -69,7 +216,7 @@ const hash = (x, y, f) => { // 0..1, stable for a given pixel and frame
 };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.5);
 
-function staticAmount(script, s) {
+function staticAmount(s) {
   if (s.done) return 1;
   if (s.index === 0 && s.since < BOOT_STATIC) return 1 - (s.since / BOOT_STATIC) * 0.7;
   if (s.since < CUT_STATIC) return 0.6;
@@ -196,11 +343,15 @@ function crt(ctx, b, t, frame) {
 }
 
 export function drawTransmission(ctx, script, t, assets = {}) {
-  const s = transmissionAt(script, t, assets.name), b = buffers(assets), frame = Math.floor(t * 24);
+  drawTransmissionFrame(ctx, transmissionAt(script, t, assets.name), t, assets);
+}
+// s: what to show (transmissionAt, or a run's frame()); t: seconds since the transmission began (noise, pulses).
+export function drawTransmissionFrame(ctx, s, t, assets = {}) {
+  const b = buffers(assets), frame = Math.floor(t * 24);
   drawScene(b.sctx, s, t, assets);
   b.lctx.imageSmoothingEnabled = true; // average down, so the dither has something to work with
   b.lctx.drawImage(b.src, 0, 0, LO_W, LO_H);
-  const amount = staticAmount(script, s);
+  const amount = staticAmount(s);
   filterVideo(b.lctx, amount, frame);
   ctx.save();
   ctx.imageSmoothingEnabled = false;

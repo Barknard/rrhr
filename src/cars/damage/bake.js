@@ -1,11 +1,13 @@
 import { prepareModel, bakeFrame } from '../../render/voxel/bake.js';
 import { builtOf } from './index.js';
 import { builtJobs, hangVariant, bakedVariants, variantMap } from './built.js';
+import { defineKind, later, transferOf, PRIO } from '../rigs/baker.js';
 
-// Built damage (pass 2) baked lazily and off the main thread, then swapped into the pose. Nothing here ever lengthens
-// the race-start freeze: ensureDamage() is first called when a car drops below stage 1, starts a worker
-// (damageWorker.js) for that rig and returns at once; until the frames arrive the car shows the scorch only. Where
-// workers fail it bakes a step at a time on this thread inside a small budget per drawn frame (stepDamageBake).
+// Built damage (pass 2) baked off the main thread, then swapped into the pose. Nothing here ever lengthens the
+// race-start freeze: the one background baker (rigs/baker.js) queues it in its worker as soon as the grid is known,
+// after the base and tilt sprites; ensureDamage(), called once a car drops below stage 1, moves that rig's bake to the
+// front of the queue and returns at once; until the frames arrive the car shows the scorch only. Where workers fail
+// it bakes a step at a time on this thread inside a small budget per drawn frame (stepDamageBake).
 //
 // On the baked rig: baked.damage = { set, stages, hangN, pivot, centre, lift, ready: { name: true }, jobs, ms }.
 // Sets it adds: `${set}~${stage}` (a damaged body), `${set}~${stage}^up|^dn` (its pitched copies, if tilt is on),
@@ -51,7 +53,7 @@ export function stepDamageBake(rig, baked, budgetMs = 1.5, now = () => performan
   return !D.jobs.length;
 }
 
-// What a worker sent back: { centre, lift, sets: { name: frames | [frames per variant] } }.
+// What the worker sent back: { centre, lift, sets: { name: frames | [frames per variant] } }.
 export function installDamage(rig, baked, { centre, lift, sets }) {
   const D = startDamageBake(rig, baked);
   D.jobs = []; D.centre = centre; D.lift = lift;
@@ -61,28 +63,33 @@ export function installDamage(rig, baked, { centre, lift, sets }) {
   }
 }
 
-// Every drawn frame of a damaged car: starts the bake once (a worker when it can), steps it where it cannot.
-// Returns true once everything is in. Never waits.
-const pending = new WeakMap(); // baked -> 'worker' | 'steps'
+// Every drawn frame of a damaged car: its bake goes to the front of the background baker's queue (once), or steps
+// here where there is no worker. Returns true once everything is in. Never waits.
 export function ensureDamage(rig, baked, budgetMs = 1.5) {
   if (!builtOf(rig.key)) return true;
-  if (baked.damage && !baked.damage.jobs.length) return true;
-  const mode = pending.get(baked);
-  if (mode === 'worker') return false;
-  if (mode === 'steps') return stepDamageBake(rig, baked, budgetMs);
-  if (typeof Worker === 'undefined') { pending.set(baked, 'steps'); return false; }
-  pending.set(baked, 'worker');
-  const onThread = () => pending.set(baked, 'steps');
-  try {
-    const worker = new Worker(new URL('./damageWorker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = e => { worker.terminate(); if (e.data?.sets) { installDamage(rig, baked, e.data); pending.delete(baked); } else onThread(); };
-    worker.onerror = () => { worker.terminate(); onThread(); };
-    worker.postMessage({ key: rig.key, headings: baked.headings ?? 32 });
-  } catch { onThread(); }
-  return false;
+  return later('damage', rig, baked, budgetMs, PRIO.shown);
 }
 
-// All at once (the worker itself, the sheet tool, tests).
+// The damage job of the one background baker (rigs/baker.js). In the worker: { centre, lift, sets }, every frame's
+// buffers transferred.
+defineKind('damage', {
+  needed: rig => !!builtOf(rig.key),
+  done: baked => !!baked?.damage && !baked.damage.jobs.length,
+  step: (rig, baked, budgetMs) => stepDamageBake(rig, baked, budgetMs),
+  install: installDamage,
+  bake(rig, headings) {
+    const baked = bakeDamageNow(rig, { headings, sets: {} }), D = baked.damage, sets = {}, transfer = [];
+    if (!D) return { out: { centre: null, lift: 0, sets }, transfer };
+    for (const name of Object.keys(D.ready)) {
+      const v = baked.sets[name];
+      if (/~hang$/.test(name) || v.length > 1) { sets[name] = v; for (const f of v) transfer.push(...transferOf(f)); } // several variants: all of them
+      else { sets[name] = v[0]; transfer.push(...transferOf(v[0])); }
+    }
+    return { out: { centre: D.centre, lift: D.lift, sets }, transfer };
+  },
+});
+
+// All at once (the worker, the sheet tool, tests).
 export function bakeDamageNow(rig, baked) { while (!stepDamageBake(rig, baked, Infinity)); return baked; }
 
 // Swaps the pose's body for the damaged body of the car's stage (the newest one baked at or under it) and adds the

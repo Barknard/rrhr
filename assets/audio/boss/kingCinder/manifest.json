@@ -1,0 +1,254 @@
+[
+ {
+  "id": "kc01",
+  "text": "Welcome to my Crucible, peasants. Bow now. It saves me flattening you later.",
+  "file": "audio/boss/kingCinder/kc01.mp3",
+  "seconds": 6.95
+ },
+ {
+  "id": "kc02",
+  "text": "Look at you, lined up like sausages on my grill. Sizzle, sizzle.",
+  "file": "audio/boss/kingCinder/kc02.mp3",
+  "seconds": 7.03
+ },
+ {
+  "id": "kc03",
+  "text": "SILENCE, peasants! Your King decrees LAVA. For all of you!",
+  "file": "audio/boss/kingCinder/kc03.mp3",
+  "seconds": 5.67
+ },
+ {
+  "id": "kc04",
+  "text": "Oh, you brought cars. How adorable. I brought a furnace on wheels and a grudge.",
+  "file": "audio/boss/kingCinder/kc04.mp3",
+  "seconds": 7.03
+ },
+ {
+  "id": "kc05",
+  "text": "Psst. Peasant. When I lap you, hold your breath. My exhaust melts lungs.",
+  "file": "audio/boss/kingCinder/kc05.mp3",
+  "seconds": 6.79
+ },
+ {
+  "id": "kc06",
+  "text": "Three races, and you're still in one piece? Shame. I like my peasants in several.",
+  "file": "audio/boss/kingCinder/kc06.mp3",
+  "seconds": 6.37
+ },
+ {
+  "id": "kc07",
+  "text": "Every rock on this track was once a driver who thought he could beat me. Hello, new rocks.",
+  "file": "audio/boss/kingCinder/kc07.mp3",
+  "seconds": 7.11
+ },
+ {
+  "id": "kc08",
+  "text": "I'm not racing you, peasants. I'm composting you. Very hot compost.",
+  "file": "audio/boss/kingCinder/kc08.mp3",
+  "seconds": 5.9
+ },
+ {
+  "id": "kc09",
+  "text": "The Slaghog's hungry. The last bloke who called me Pebble? Breakfast.",
+  "file": "audio/boss/kingCinder/kc09.mp3",
+  "seconds": 7.26
+ },
+ {
+  "id": "kc10",
+  "text": "Kneel, scum. ...No? Fine. I'll crush you standing up.",
+  "file": "audio/boss/kingCinder/kc10.mp3",
+  "seconds": 6.45
+ },
+ {
+  "id": "tx_intro1_vinnie",
+  "line": "intro1",
+  "driver": "vinnie",
+  "text": "So. Vinnie. The pit sent me another snack. Race my circuit, you little shit, and I'll melt you down for scrap.",
+  "file": "audio/boss/kingCinder/tx_intro1_vinnie.mp3",
+  "seconds": 8.7
+ },
+ {
+  "id": "tx_intro1_dolly",
+  "line": "intro1",
+  "driver": "dolly",
+  "text": "So. Dolly. The pit sent me another snack. Race my circuit, you little shit, and I'll melt you down for scrap.",
+  "file": "audio/boss/kingCinder/tx_intro1_dolly.mp3",
+  "seconds": 8.86
+ },
+ {
+  "id": "tx_intro1_professor",
+  "line": "intro1",
+  "driver": "professor",
+  "text": "So. The Professor. The pit sent me another snack. Race my circuit, you little shit, and I'll melt you down for scrap.",
+  "file": "audio/boss/kingCinder/tx_intro1_professor.mp3",
+  "seconds": 9.27
+ },
+ {
+  "id": "tx_intro1_mama",
+  "line": "intro1",
+  "driver": "mama",
+  "text": "So. Mama. The pit sent me another snack. Race my circuit, you little shit, and I'll melt you down for scrap.",
+  "file": "audio/boss/kingCinder/tx_intro1_mama.mp3",
+  "seconds": 8.7
+ },
+ {
+  "id": "tx_intro1_juice",
+  "line": "intro1",
+  "driver": "juice",
+  "text": "So. Juice. The pit sent me another snack. Race my circuit, you little shit, and I'll melt you down for scrap.",
+  "file": "audio/boss/kingCinder/tx_intro1_juice.mp3",
+  "seconds": 8.86
+ },
+ {
+  "id": "tx_intro1_voltage",
+  "line": "intro1",
+  "driver": "voltage",
+  "text": "So. Voltage. The pit sent me another snack. Race my circuit, you little shit, and I'll melt you down for scrap.",
+  "file": "audio/boss/kingCinder/tx_intro1_voltage.mp3",
+  "seconds": 8.86
+ },
+ {
+  "id": "tx_intro1_count",
+  "line": "intro1",
+  "driver": "count",
+  "text": "So. The Count. The pit sent me another snack. Race my circuit, you little shit, and I'll melt you down for scrap.",
+  "file": "audio/boss/kingCinder/tx_intro1_count.mp3",
+  "seconds": 9.01
+ },
+ {
+  "id": "tx_intro1_sprocket",
+  "line": "intro1",
+  "driver": "sprocket",
+  "text": "So. Sprocket. The pit sent me another snack. Race my circuit, you little shit, and I'll melt you down for scrap.",
+  "file": "audio/boss/kingCinder/tx_intro1_sprocket.mp3",
+  "seconds": 9.27
+ },
+ {
+  "id": "tx_intro6_vinnie",
+  "line": "intro6",
+  "driver": "vinnie",
+  "text": "Four races, Vinnie. Three to warm you up. One to cook you through.",
+  "file": "audio/boss/kingCinder/tx_intro6_vinnie.mp3",
+  "seconds": 5.36
+ },
+ {
+  "id": "tx_intro6_dolly",
+  "line": "intro6",
+  "driver": "dolly",
+  "text": "Four races, Dolly. Three to warm you up. One to cook you through.",
+  "file": "audio/boss/kingCinder/tx_intro6_dolly.mp3",
+  "seconds": 5.17
+ },
+ {
+  "id": "tx_intro6_professor",
+  "line": "intro6",
+  "driver": "professor",
+  "text": "Four races, The Professor. Three to warm you up. One to cook you through.",
+  "file": "audio/boss/kingCinder/tx_intro6_professor.mp3",
+  "seconds": 5.59
+ },
+ {
+  "id": "tx_intro6_mama",
+  "line": "intro6",
+  "driver": "mama",
+  "text": "Four races, Mama. Three to warm you up. One to cook you through.",
+  "file": "audio/boss/kingCinder/tx_intro6_mama.mp3",
+  "seconds": 5.17
+ },
+ {
+  "id": "tx_intro6_juice",
+  "line": "intro6",
+  "driver": "juice",
+  "text": "Four races, Juice. Three to warm you up. One to cook you through.",
+  "file": "audio/boss/kingCinder/tx_intro6_juice.mp3",
+  "seconds": 5.36
+ },
+ {
+  "id": "tx_intro6_voltage",
+  "line": "intro6",
+  "driver": "voltage",
+  "text": "Four races, Voltage. Three to warm you up. One to cook you through.",
+  "file": "audio/boss/kingCinder/tx_intro6_voltage.mp3",
+  "seconds": 5.43
+ },
+ {
+  "id": "tx_intro6_count",
+  "line": "intro6",
+  "driver": "count",
+  "text": "Four races, The Count. Three to warm you up. One to cook you through.",
+  "file": "audio/boss/kingCinder/tx_intro6_count.mp3",
+  "seconds": 5.28
+ },
+ {
+  "id": "tx_intro6_sprocket",
+  "line": "intro6",
+  "driver": "sprocket",
+  "text": "Four races, Sprocket. Three to warm you up. One to cook you through.",
+  "file": "audio/boss/kingCinder/tx_intro6_sprocket.mp3",
+  "seconds": 5.28
+ },
+ {
+  "id": "tx_taunt1_vinnie",
+  "line": "taunt1",
+  "driver": "vinnie",
+  "text": "Made it to the finale, Vinnie? Good. I hate eating alone, you tasty little bastard.",
+  "file": "audio/boss/kingCinder/tx_taunt1_vinnie.mp3",
+  "seconds": 8.31
+ },
+ {
+  "id": "tx_taunt1_dolly",
+  "line": "taunt1",
+  "driver": "dolly",
+  "text": "Made it to the finale, Dolly? Good. I hate eating alone, you tasty little bastard.",
+  "file": "audio/boss/kingCinder/tx_taunt1_dolly.mp3",
+  "seconds": 7.99
+ },
+ {
+  "id": "tx_taunt1_professor",
+  "line": "taunt1",
+  "driver": "professor",
+  "text": "Made it to the finale, The Professor? Good. I hate eating alone, you tasty little bastard.",
+  "file": "audio/boss/kingCinder/tx_taunt1_professor.mp3",
+  "seconds": 8.62
+ },
+ {
+  "id": "tx_taunt1_mama",
+  "line": "taunt1",
+  "driver": "mama",
+  "text": "Made it to the finale, Mama? Good. I hate eating alone, you tasty little bastard.",
+  "file": "audio/boss/kingCinder/tx_taunt1_mama.mp3",
+  "seconds": 8.23
+ },
+ {
+  "id": "tx_taunt1_juice",
+  "line": "taunt1",
+  "driver": "juice",
+  "text": "Made it to the finale, Juice? Good. I hate eating alone, you tasty little bastard.",
+  "file": "audio/boss/kingCinder/tx_taunt1_juice.mp3",
+  "seconds": 8.07
+ },
+ {
+  "id": "tx_taunt1_voltage",
+  "line": "taunt1",
+  "driver": "voltage",
+  "text": "Made it to the finale, Voltage? Good. I hate eating alone, you tasty little bastard.",
+  "file": "audio/boss/kingCinder/tx_taunt1_voltage.mp3",
+  "seconds": 8.86
+ },
+ {
+  "id": "tx_taunt1_count",
+  "line": "taunt1",
+  "driver": "count",
+  "text": "Made it to the finale, The Count? Good. I hate eating alone, you tasty little bastard.",
+  "file": "audio/boss/kingCinder/tx_taunt1_count.mp3",
+  "seconds": 8.23
+ },
+ {
+  "id": "tx_taunt1_sprocket",
+  "line": "taunt1",
+  "driver": "sprocket",
+  "text": "Made it to the finale, Sprocket? Good. I hate eating alone, you tasty little bastard.",
+  "file": "audio/boss/kingCinder/tx_taunt1_sprocket.mp3",
+  "seconds": 8.39
+ }
+]

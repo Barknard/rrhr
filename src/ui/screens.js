@@ -301,9 +301,13 @@ function sellItem(s, id, out) {
 }
 
 // Between series races: the standings, then SERIES CHAMPION or KING CINDER WINS. view comes from the series flow.
+// -> what the front end does: on the champion screen Mel crowns the player, once he has finished his race-end line
+// (sayAfter: the line waits for the one he is saying instead of cutting it off).
 export function enterSeriesScreen(s, screen, view) {
   s.screen = screen; s.series = view; s.quitAsk = null; s.seriesIdx = Math.max(0, SERIES_ITEMS[screen].indexOf('next')); // NEXT RACE first
-  if (screen === 'champion') s.unlocks = { ...s.unlocks, ...Object.fromEntries((view.unlocked ?? []).map(k => [k, true])) };
+  if (screen !== 'champion') return null;
+  s.unlocks = { ...s.unlocks, ...Object.fromEntries((view.unlocked ?? []).map(k => [k, true])) };
+  return { say: [{ trigger: 'season_champ', vars: { name: driverDef(s.player?.driver ?? pickedDriver(s)).short } }], sayAfter: true };
 }
 
 // HOST ONLINE asks the game for a room (the game calls enterLobby once it has a code); JOIN goes to code entry.

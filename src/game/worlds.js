@@ -1,7 +1,8 @@
 import { withToLayer } from '../render/world/bakeWorld.js';
 
-// A baked world costs several seconds and about 140 MB, so keep only the few in use (this race, the next one).
+// A baked world costs several seconds and 125-190 MB, so keep only the few in use (this race, the next one).
 // bake(key) -> Promise<world>. Least recently requested is evicted first. A failed bake is forgotten (can retry).
+// keepOnly(...keys) lets go of every other world at once (a race starts: its world and the next race's stay).
 // fallback(key), if given, builds the world on this thread when the bake fails (no workers). Only get() may run it,
 // never prefetch(): a speculative prefetch must not freeze the page. Its result is cached like any other.
 export function createWorldCache({ bake, fallback, keep = 2 }) {
@@ -17,7 +18,8 @@ export function createWorldCache({ bake, fallback, keep = 2 }) {
     while (worlds.size > keep) worlds.delete(worlds.keys().next().value);
     return mine.p;
   }
-  return { get: key => request(key, true), prefetch: key => { request(key, false).catch(() => {}); }, has: key => worlds.has(key) };
+  const keepOnly = (...keys) => { for (const key of [...worlds.keys()]) if (!keys.includes(key)) worlds.delete(key); };
+  return { get: key => request(key, true), prefetch: key => { request(key, false).catch(() => {}); }, has: key => worlds.has(key), keepOnly };
 }
 
 // The browser's bake: one worker per world, ended when it answers.

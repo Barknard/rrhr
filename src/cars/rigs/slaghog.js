@@ -128,10 +128,10 @@ function rider(v) {
 
 export const slaghog = {
   key: 'slaghog',
-  tilt: { body: 'body', pz: 7, unsprung: ['wheel'] }, // body pitch variants (tilt.js)
+  tilt: { body: 'body', pz: 7, unsprung: ['wheel'], roll: 0.12 }, // body pitch and roll variants (tilt.js); the cage is tall: a smaller roll
   sets: { body: partSet(body), rider: partSet(rider, LEAN_STEPS), wheel: spinner(lavaWheel, TYRE_PERIOD) },
   pose(anim, car, t) {
-    const b = bodyOffset(anim, { travel: 1.3, lean: 1.2 });
+    const b = bodyOffset(anim, { travel: 1.3 });
     const into = Math.max(-1, Math.min(1, -anim.lean / 0.06)); // the King leans into the turn
     const lean = Math.round((LEAN_STEPS - 1) / 2 - into * ((LEAN_STEPS - 1) / 2));
     return [

@@ -14,8 +14,8 @@ const FINGERS = [83, 92, 101, 110];
 // the crown's spikes: [x, base y, tip y, index], the tallest over the middle
 const CROWN_SPIKES = [[45, 26, 14, 0], [52, 21, 7, 1], [58, 19, 3, 2], [64, 19, 0, 3], [70, 19, 4, 4], [77, 21, 8, 5], [83, 26, 15, 6]];
 // the rock: faceted boulders, each split into plates, some of the joints molten
-const SHOULDER_L = boulder('shL', [-2, 128, -2, 64, 8, 52, 26, 49, 40, 58, 47, 78, 45, 128], { cells: 6, seed: 3, z: 12, glow: 0.6 });
-const SHOULDER_R = boulder('shR', [130, 128, 130, 64, 120, 52, 102, 49, 88, 58, 81, 78, 83, 128], { cells: 6, seed: 8, z: 12, glow: 0.6 });
+const SHOULDER_L = boulder('shL', [13, 128, 8, 114, 4, 98, 3, 80, 6, 66, 13, 55, 26, 49, 40, 58, 47, 78, 45, 128], { cells: 6, seed: 3, z: 12, glow: 0.6 });
+const SHOULDER_R = boulder('shR', [115, 128, 120, 114, 124, 98, 125, 80, 122, 66, 115, 55, 102, 49, 88, 58, 81, 78, 83, 128], { cells: 6, seed: 8, z: 12, glow: 0.6 });
 const CHEST = boulder('chest', [30, 60, 98, 60, 110, 128, 18, 128], { cells: 7, seed: 5, z: 9, glow: 0.5, form: 0.6 });
 const SKULL = boulder('skull', [42, 30, 50, 20, 64, 17, 78, 20, 86, 30, 90, 46, 90, 62, 80, 75, 48, 75, 38, 62, 38, 46], { cells: 7, seed: 13, z: 40, layer: 'head', glow: 0.35, form: 1 });
 const FACE = boulder('face', [47, 31, 83, 31, 86, 56, 78, 70, 52, 70, 44, 56], { cells: 3, seed: 21, z: 41, layer: 'head', mat: 'face', glow: 0.5, form: 0.7, wobble: 0.25, extra: { cast: 0 } });
@@ -30,9 +30,9 @@ const fistParts = (t, v) => [ // t 0 open .. 1 clenched
 const parts = [
   ...CHEST.parts, ...SHOULDER_L.parts, ...SHOULDER_R.parts,
   // spikes jutting from the shoulders, ember-tipped
-  { name: 'spikeL', layer: 'body', z: 11, mat: 'crown', round: 2.5, bulge: 0.5, cast: 2, prims: [['p', 2, 60, 22, 56, 6, 26]] },
+  { name: 'spikeL', layer: 'body', z: 11, mat: 'crown', round: 2.5, bulge: 0.5, cast: 2, prims: [['p', 8, 62, 22, 56, 9, 28]] },
   { name: 'spikeL2', layer: 'body', z: 11, mat: 'crown', round: 2.5, bulge: 0.5, cast: 2, prims: [['p', 22, 58, 34, 58, 25, 38]] },
-  { name: 'spikeR', layer: 'body', z: 11, mat: 'crown', round: 2.5, bulge: 0.5, cast: 2, prims: [['p', 106, 56, 126, 60, 122, 26]] },
+  { name: 'spikeR', layer: 'body', z: 11, mat: 'crown', round: 2.5, bulge: 0.5, cast: 2, prims: [['p', 106, 56, 120, 62, 119, 28]] },
   { name: 'spikeR2', layer: 'body', z: 11, mat: 'crown', round: 2.5, bulge: 0.5, cast: 2, prims: [['p', 94, 58, 106, 58, 103, 38]] },
   // the head: a small cranium over a jaw like an anvil, sunk between the shoulders, the face a lighter rock
   ...SKULL.parts, ...FACE.parts,
@@ -104,7 +104,7 @@ const overlays = [
     'c.............................c',
   ], { variant: ['mouth', 'snarl'] }),
   // ember tips on the shoulder spikes; the crown's tips glow in turn
-  { name: 'spike-tips', layer: 'body', z: 14, px: [[6, 27, 'seam', 4], [6, 28, 'seam', 3], [7, 29, 'seam', 2], [25, 39, 'seam', 4], [25, 40, 'seam', 3], [122, 27, 'seam', 4], [122, 28, 'seam', 3], [121, 29, 'seam', 2], [103, 39, 'seam', 4], [103, 40, 'seam', 3]] },
+  { name: 'spike-tips', layer: 'body', z: 14, px: [[9, 29, 'seam', 4], [9, 30, 'seam', 3], [10, 31, 'seam', 2], [25, 39, 'seam', 4], [25, 40, 'seam', 3], [119, 29, 'seam', 4], [119, 30, 'seam', 3], [118, 31, 'seam', 2], [103, 39, 'seam', 4], [103, 40, 'seam', 3]] },
   ...[0, 1].map(k => ({ name: `crown-tips-${k}`, layer: 'head', z: 45, variant: ['tips', String(k)],
     px: CROWN_SPIKES.filter(([, , , i]) => i % 2 === k).flatMap(([x, , ty, i]) => {
       const tx = Math.round(x + (i - 3) * 1.4);

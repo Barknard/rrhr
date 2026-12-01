@@ -41,10 +41,10 @@ function ring(tilt) {
 
 export const nullHalo = {
   key: 'nullHalo',
-  tilt: { body: 'hull', pz: 4 }, // body pitch variants (tilt.js)
+  tilt: { body: 'hull', pz: 4, roll: false }, // body pitch variants (tilt.js); it sways instead of rolling
   sets: { hull: partSet(hull), ringA: partSet(() => ring({ roll: 0.55 })), ringB: partSet(() => ring({ pitch: -0.5 })) },
   pose(anim, car, t) {
-    const b = bodyOffset(anim, { travel: 0.4, lean: 1.8 });
+    const b = bodyOffset(anim, { travel: 0.4, sway: 2.52 }); // 6.4 voxels at full lean, as before
     const float = 10 + Math.round(Math.sin(t * 2.5) * 2);
     return [
       { set: 'hull', ox: b.ox, oy: b.oy, oz: float + b.oz },

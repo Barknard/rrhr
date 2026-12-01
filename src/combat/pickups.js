@@ -116,7 +116,7 @@ export const pickupSystem = {
           car.vx *= TUMBLE.keep; car.vy *= TUMBLE.keep;
           applyDamage(race, car, TUMBLE.dmg, null, 'tumble');
           race.events.push({ type: 'tumble', car });
-        }
+        } else race.events.push({ type: 'land', car }); // a clean landing
       }
       if (!car.grounded || car.padCooldown > 0) continue;
       for (const pad of race.pads) {

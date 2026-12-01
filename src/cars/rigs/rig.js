@@ -1,6 +1,6 @@
 import { bakeModel } from '../../render/voxel/bake.js';
 import { damageRanks, markDamage, rawField } from '../../render/voxel/damageMask.js';
-import { charOptions } from '../damage/index.js';
+import { charOptions, DAMAGE } from '../damage/index.js';
 
 // A vehicle rig is { key, sets: { name: partSet }, pose(anim, car, t) -> items, extras?(anim, car, t) }.
 // A part set is a model baked at every heading for each of its variants (spin phases, gait phases,
@@ -18,9 +18,10 @@ export function headingIndex(h, n = 32) {
 export const partSet = (make, variants = 1) => ({ make, variants });
 
 // A part that spins (wheels, saws, fans): make(phase, blur) -> model. Its pattern repeats every `period`
-// radians, so 12 phases cover a full turn; variants 12 and 13 are motion-blur frames.
-export const spinner = (make, period) => ({
-  variants: SPIN_PHASES + 2, period,
+// radians, so 12 phases cover a full turn; variants 12 and 13 are motion-blur frames. id: what makes it (parts.js
+// tyre(4.5, 3)): two rigs with the same id get the same sprites, so they are baked once and shared (bakeRig).
+export const spinner = (make, period, id = null) => ({
+  variants: SPIN_PHASES + 2, period, id,
   make: v => (v < SPIN_PHASES ? make((v * period) / SPIN_PHASES, false) : make(((v - SPIN_PHASES) * period) / 2, true)),
 });
 
@@ -51,18 +52,65 @@ export function makePart(rig, name, v = 0) {
   return markDamage(m, ch.opts, ch.ranks, raw);
 }
 
-const cache = new Map();
+// The race's and the menus' rig bakes, one per rig and heading count: `${key}@${headings}` -> { sets, headings }.
+// bakeRig bakes on this thread (the tools, the tests, and the game where there is no worker); the game itself bakes
+// through the one background baker (baker.js), which puts its frames here (installRig) and lets go of the bakes
+// nobody shows any more (dropRig). A spinner set with an id (spinner(), parts.js tyre) that never chars is shared:
+// every rig with the same tyre at the same heading count draws the same frames, baked once.
+const cache = new Map(), rigOf = new Map();
+export const bakeStats = { rigs: 0 }; // rigs baked on this thread by bakeRig (the one-baker guard counts them)
+const cacheKey = (rig, headings) => `${rig.key}@${headings}`;
+export const shareId = (rig, name) => (rig.sets[name]?.id && !DAMAGE[rig.key]?.char?.[name] ? rig.sets[name].id : null);
+
+// The frames of a shared spinner already baked at this heading count by any rig in the cache, or null.
+export function sharedSet(id, headings, own = null) {
+  if (!id) return null;
+  if (own) for (const [name, frames] of Object.entries(own.sets)) if (own.rig && shareId(own.rig, name) === id) return frames;
+  for (const [k, baked] of cache) {
+    if (baked.headings !== headings) continue;
+    const rig = rigOf.get(k);
+    for (const name of Object.keys(rig.sets)) if (shareId(rig, name) === id && baked.sets[name]) return baked.sets[name];
+  }
+  return null;
+}
+
+// One part set baked: its frames for every variant, at every heading.
+export function bakeSet(rig, name, headings = 32) {
+  const out = [];
+  for (let v = 0; v < rig.sets[name].variants; v++) out.push(bakeModel(makePart(rig, name, v), headings));
+  return out;
+}
+
 export function bakeRig(rig, headings = 32) {
-  const key = `${rig.key}@${headings}`;
+  const key = cacheKey(rig, headings);
   if (!cache.has(key)) {
-    const sets = {};
-    for (const [name, set] of Object.entries(rig.sets)) {
-      sets[name] = [];
-      for (let v = 0; v < set.variants; v++) sets[name].push(bakeModel(makePart(rig, name, v), headings));
-    }
-    cache.set(key, { sets, headings });
+    const sets = {}, own = { rig, sets };
+    for (const name of Object.keys(rig.sets)) sets[name] = sharedSet(shareId(rig, name), headings, own) ?? bakeSet(rig, name, headings);
+    cache.set(key, { sets, headings }); rigOf.set(key, rig);
+    bakeStats.rigs++;
   }
   return cache.get(key);
+}
+
+// The bake if it is in, else null (never bakes).
+export const bakedRig = (rig, headings = 32) => cache.get(cacheKey(rig, headings)) ?? null;
+
+// A bake made elsewhere (the background baker): sets = { name: [frames per variant] }, in rig.sets order.
+export function installRig(rig, headings, sets) {
+  const key = cacheKey(rig, headings);
+  if (!cache.has(key)) {
+    const ordered = {};
+    for (const name of Object.keys(rig.sets)) ordered[name] = sets[name];
+    cache.set(key, { sets: ordered, headings }); rigOf.set(key, rig);
+  }
+  return cache.get(key);
+}
+
+// Lets a bake go (its frames, its tilt and damage sets with it). A later bakeRig bakes it again.
+export function dropRig(rig, headings = 32) {
+  const key = cacheKey(rig, headings), baked = cache.get(key);
+  cache.delete(key); rigOf.delete(key);
+  if (baked && rig.baked === baked) rig.baked = null;
 }
 
 // items: { set, variant = 0, ox, oy, oz = 0, dh = 0, dz = 0 } in voxels, vehicle space (+x = nose, +z = up).

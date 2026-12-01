@@ -7,7 +7,7 @@ const NEAR = 6, FAR = 30, FLOOR = 0.15;             // tiles: full volume within
 const VOICED = new Set(['bomb', 'ram', 'ball', 'tumble']); // hits that are not weapons' and sound in their own event
 const PICKUP = { turbo: 'crate_turbo', bomb: 'bomb_pick' };
 const PLAIN = { count: 'count_beep', go: 'go_horn', wreck: 'boom_big', fell: 'fall_pit', tumble: 'tumble',
-  launch: 'pad_launch', nitro: 'nitro', ram: 'ram_hit', ball: 'ball_hit', respawn: 'respawn', bombPass: 'bomb_pass', bump: 'bump' };
+  launch: 'pad_launch', land: 'land', nitro: 'nitro', ram: 'ram_hit', ball: 'ball_hit', respawn: 'respawn', bombPass: 'bomb_pass', bump: 'bump' };
 
 // A hit by a weapon sounds as its look says (null: its own event already did); anything else is a thud.
 function hitSound(cause) {
@@ -75,14 +75,35 @@ export function musicFor(mode, trackName) {
   return mode === 'race' && trackName ? 'race_' + slug(trackName) : 'menu';
 }
 
-// Every id soundsForEvents can return, plus the lava bed: preloaded at race load (a sound's first play only loads it).
+// Every id soundsForEvents can return, plus the lava bed and the wall grind: preloaded at race load (a sound's first
+// play only loads it).
 export const RACE_SFX = [...new Set(['final_lap', 'lap', 'finish_flag', 'ui_back', 'bump', 'boom_bomb', 'boom_small',
-  'crate_pick', 'lava_amb', ...lookSounds(), ...Object.values(PICKUP), ...Object.values(PLAIN)])];
+  'crate_pick', 'lava_amb', 'scrape', ...lookSounds(), ...Object.values(PICKUP), ...Object.values(PLAIN)])];
 
 // The player's engine loop: pitch from speed, a bit louder on the gas, quiet while wrecked or in the pit.
 export function engineMix(car, throttle) {
   const rate = enginePitch(Math.hypot(car.vx ?? 0, car.vy ?? 0), car.stats?.maxSpeed ?? 0);
   return { rate, gain: car.wrecked || car.fallen ? 0 : 0.45 + 0.25 * Math.max(0, Math.min(1, throttle ?? 0)) };
+}
+
+// The wall grind (the scrape loop) while the car rubs a wall, a little louder the harder it is pressed in; null when
+// it is clear of the walls or out of the race (wrecked, in the pit, flying off).
+export function scrapeMix(car) {
+  if (!(car?.scrape > 0) || car.wrecked || car.fallen || car.flying) return null;
+  return { gain: 0.4 + 0.3 * Math.min(1, car.scrape / 3) };
+}
+// The grind from frame to frame: contact flickers step to step as the car bounces along a wall, so the loop holds on
+// GRIND_HOLD seconds past the last touch (at the last loudness) instead of stopping and starting again.
+const GRIND_HOLD = 0.3;
+export function createGrind() {
+  let last = null, held = 0;
+  return (car, dt) => {
+    const now = car ? scrapeMix(car) : null;
+    if (now) { last = now; held = GRIND_HOLD; return now; }
+    held -= dt;
+    if (held <= 0 || !car || car.wrecked || car.fallen || car.flying) { last = null; held = 0; }
+    return last;
+  };
 }
 
 // OPTIONS switches -> audioPlayer bus volumes.

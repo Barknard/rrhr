@@ -75,13 +75,20 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
   // Mel's voice for announcer utterances, one after another; a newer line cuts the rest. Lines without clips are quiet.
   // While a line plays the announcer counts as busy (speaking), so only a bigger moment cuts him off. Resolves when
   // he's done (at once with the voice off).
-  let voiceTurn = 0;
+  let voiceTurn = 0, voicing = Promise.resolve(); // voicing: what Mel is saying now, resolved once he is done or cut
   function speak(...utterances) { return voiceOut(utterances); }
   function voiceOut(utterances, started = null) { // started(secs): a line began playing and runs this long
     const mine = ++voiceTurn;
     if (!voice || !s.settings.voice) return Promise.resolve();
-    return utterances.filter(Boolean).reduce((p, u) => p.then(() => (mine === voiceTurn
-      ? voice.speak(u, { onStart: secs => { announcer.speaking(secs); started?.(secs); } }) : null)), Promise.resolve());
+    return (voicing = utterances.filter(Boolean).reduce((p, u) => p.then(() => (mine === voiceTurn
+      ? voice.speak(u, { onStart: secs => { announcer.speaking(secs); started?.(secs); } }) : null)), Promise.resolve()));
+  }
+  // A screen line that lets Mel finish the line he is on first; its caption shows when it starts. Anything said in
+  // the meantime takes its place.
+  function sayAfter(text, utterances) {
+    if (!voice || !s.settings.voice) { show(text); return Promise.resolve(); }
+    const mine = voiceTurn;
+    return voicing.then(() => { if (mine !== voiceTurn) return null; show(text); return voiceOut(utterances); });
   }
 
   function handle(out) {
@@ -102,9 +109,9 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
     if (out.introStop) { assets.introPlayer?.stop(); assets.introPlayer = null; }
     if (out.speak) show(out.speak);
     if (out.say) {
-      const lines = out.say.map(x => announcer.say(x.trigger, x.vars)).filter(Boolean);
-      show(lines.map(u => u.text).join(' '));
-      speak(...lines);
+      const lines = out.say.map(x => announcer.say(x.trigger, x.vars)).filter(Boolean), text = lines.map(u => u.text).join(' ');
+      if (out.sayAfter) sayAfter(text, lines);
+      else { show(text); speak(...lines); }
     }
     if (out.start) { pending = out.start; announcer.save(); }
     for (const k of ['seriesNext', 'seriesRetry', 'seriesQuit']) if (out[k]) actions.push({ [k]: true });
@@ -182,7 +189,7 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
       if (s.screen === 'race' || tr.locked) return; // (a transition holding input swallows it, like a key)
       handle(padInput(s, button));
     },
-    showSeries(screen, view) { enterSeriesScreen(s, screen, view); },
+    showSeries(screen, view) { handle(enterSeriesScreen(s, screen, view)); }, // (the champion screen: Mel crowns you)
     showStore(view) { handle(enterStore(s, view)); }, // the series flow says the store is next (Mel says hello)
     // Show an in-race announcer line (from announcer.hear) the same way the menus do.
     caption: show,
