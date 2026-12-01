@@ -26,30 +26,30 @@ function lava(gx, gy, t, b, wave) {
 const HX = 28, HY = 14;
 
 // Where each layer row has lava or hot rock: its runs as [start, end, h] triples, a run all lava (h = -1) or all hot
-// rock (h = where its first pixel's heat sits in the world's packed heat), made the first time the row is drawn and
-// kept per world (keyed by the kind array, which never changes after the bake; track damage repaints base and hot
-// only, never kind or heat). Lava and hot rock are exactly the kinds with bit 1 set, so the scan reads four kinds at
-// a time where it can.
+// rock (h = where its first pixel sits in the world's packed hot colours and heat), made the first time the row is
+// drawn and kept per world (keyed by the kinds, which never change after the bake; track damage repaints colours
+// only, never a kind or a heat). Off the row's stored span is all lava. Lava and hot rock are exactly the kinds with
+// bit 1 set; the kinds are two bits a pixel, so the scan reads sixteen at a time where it can.
 if (KIND.BG !== 0 || KIND.SOLID !== 1 || LAVA !== 2 || HOT !== 3) throw new Error('composite.js row runs expect KIND BG 0, SOLID 1, LAVA 2, HOT 3');
 const RUNS = new WeakMap();
 const NONE = new Int32Array(0);
 function rowRuns(world, py) {
-  const { kind, W } = world;
-  let c = RUNS.get(kind);
-  if (!c) RUNS.set(kind, c = { rows: new Array(world.H).fill(null), words: new Uint32Array(kind.buffer, 0, kind.buffer.byteLength >> 2) });
+  const K = world.spanKind, W = world.W;
+  let c = RUNS.get(K);
+  if (!c) RUNS.set(K, c = { rows: new Array(world.H).fill(null), words: new Uint32Array(K.buffer, K.byteOffset, K.byteLength >> 2) });
   const r = c.rows[py];
   if (r) return r;
-  const row = py * W, words = c.words, off = kind.byteOffset + row, found = [];
-  let s = -1, sk = 0, sh = -1, h = world.hotRow[py]; // the open run's start, kind and heat index; h: the next hot pixel's
-  for (let x = 0; x < W;) {
-    const a = off + x;
+  const L = world.spanL[py], R = world.spanR[py], at = world.spanAt[py], words = c.words, found = [];
+  let s = L > 0 ? 0 : -1, sk = LAVA, sh = -1, h = world.hotRow[py]; // the open run's start, kind and heat index; h: the next hot pixel's
+  for (let x = L; x < R;) {
+    const p = at + x;
     let k, n = 1;
-    if ((a & 3) === 0 && x + 4 <= W) {
-      const w4 = words[a >> 2];
-      if ((w4 & 0x02020202) === 0) k = 0, n = 4;
-      else if (w4 === 0x02020202 || w4 === 0x03030303) k = w4 & 3, n = 4;
-      else k = kind[row + x];
-    } else k = kind[row + x];
+    if ((p & 15) === 0 && x + 16 <= R) {
+      const w = words[p >> 4];
+      if ((w & 0xaaaaaaaa) === 0) k = 0, n = 16;
+      else if (w === 0xaaaaaaaa || w === 0xffffffff) k = w & 3, n = 16;
+      else k = (K[p >> 2] >> ((p & 3) << 1)) & 3;
+    } else k = (K[p >> 2] >> ((p & 3) << 1)) & 3;
     if (s >= 0 && k !== sk) { found.push(s, x, sh); s = -1; }
     if (k & 2) {
       if (s < 0) { s = x; sk = k; sh = k === HOT ? h : -1; }
@@ -57,6 +57,7 @@ function rowRuns(world, py) {
     }
     x += n;
   }
+  if (R < W && !(s >= 0 && sk === LAVA)) { if (s >= 0) found.push(s, R, sh); s = R; sk = LAVA; sh = -1; } // the sea right of the span
   if (s >= 0) found.push(s, W, sh);
   return (c.rows[py] = found.length ? Int32Array.from(found) : NONE);
 }
@@ -71,7 +72,7 @@ export const compositeStats = { lit: 0, stepped: 0 };
 // to the row's last lava or hot pixel, in the same order as one plain left-to-right walk, so every value (and so every
 // output byte) is exactly what that walk gives; past the row's last such pixel nothing needs it and stepping stops.
 export function composite(world, camX, camY, t, out, W = 640, H = 360) {
-  const { W: WW, H: WH, base, hot, heat, origin } = world;
+  const { W: WW, H: WH, spanL, spanR, spanAt, spanBase: base, hotColor: hot, heat, origin } = world;
   camX = Math.round(camX); camY = Math.round(camY);
   const step = 1 / (2 * HX);
   const dA = (0.8 - 0.3) * step, cA = Math.cos(dA), sA = Math.sin(dA); // lava swell
@@ -82,8 +83,11 @@ export function composite(world, camX, camY, t, out, W = 640, H = 360) {
     // the row's in-layer span on screen, [x0, x1): rock copied whole; left and right of it is the sea
     let x0 = W, x1 = W;
     if (py >= 0 && py < WH) { x0 = Math.min(W, Math.max(0, -camX)); x1 = Math.max(x0, Math.min(W, WW - camX)); }
-    const runs = x1 > x0 ? rowRuns(world, py) : NONE, row = py * WW;
-    if (x1 > x0) out.set(base.subarray(row + camX + x0, row + camX + x1), o + x0);
+    const runs = x1 > x0 ? rowRuns(world, py) : NONE, at = x1 > x0 ? spanAt[py] : 0;
+    if (x1 > x0) { // the stored span's part of it (the lava either side of the span is in the runs)
+      const a = Math.max(camX + x0, spanL[py]), b = Math.min(camX + x1, spanR[py]);
+      if (b > a) out.set(base.subarray(at + a, at + b), o + a - camX);
+    }
     // a row of plain rock (no sea either side, no lava or hot rock in view) is done with the copy
     if (x0 === 0 && x1 === W) {
       let any = false;
@@ -121,8 +125,7 @@ export function composite(world, camX, camY, t, out, W = 640, H = 360) {
         }
       } else {
         for (let h = runs[j + 2] + camX + sx - runs[j]; sx < to; sx++, h++, gx += step, gy -= step) {
-          const i = row + camX + sx;
-          out[o + sx] = (heat[h] / 255) * (0.6 + 0.4 * sb) > B16[by | (sx & 3)] ? hot[i] : base[i];
+          out[o + sx] = (heat[h] / 255) * (0.6 + 0.4 * sb) > B16[by | (sx & 3)] ? hot[h] : base[at + camX + sx];
           const na = sa * cA + ca * sA; ca = ca * cA - sa * sA; sa = na;
           const nb = sb * cB + cb * sB; cb = cb * cB - sb * sB; sb = nb;
         }

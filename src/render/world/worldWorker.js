@@ -6,5 +6,5 @@ import { bakeWorld } from './bakeWorld.js';
 // In: { track: key }. Out: the world without its toLayer (withToLayer restores it), buffers transferred.
 self.onmessage = ({ data }) => {
   const { toLayer, ...world } = bakeWorld(buildTrack(TRACKS[data.track]));
-  self.postMessage(world, [world.base.buffer, world.hot.buffer, world.kind.buffer, world.heat.buffer]);
+  self.postMessage(world, Object.values(world).filter(v => ArrayBuffer.isView(v)).map(v => v.buffer)); // every layer moves, none is copied
 };

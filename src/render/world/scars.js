@@ -1,4 +1,4 @@
-import { KIND, WALL } from './bakeWorld.js';
+import { KIND, WALL, kindAt, rockBase, setBase, setHot, readRow, writeRow } from './bakeWorld.js';
 import { hash } from '../../core/iso.js';
 import { abgr } from '../voxel/color.js';
 
@@ -7,6 +7,7 @@ import { abgr } from '../voxel/color.js';
 //   craters   from the race's crater list (src/combat/scars.js), so host, guest and replay draw the same holes
 //   stamps    from the effects (fx.stamps): skids and brake marks, scorches, burns, oil, saw gouges and paint
 //             scrapes on the walls, cracks where a car landed hard
+// The world's layers are packed (bakeWorld.js), so they are read and written only through its functions.
 // Every touched pixel lives in a 16x16 chunk made on first touch, holding the bake's colours (so resetStamps puts
 // the track back for the next race) and what has happened there: dirt (rubber, soot, oil, which builds up and
 // never reaches black), height (crater floors and rims, shaded by their slope), and a mark (a crack, rubble, a
@@ -46,7 +47,7 @@ export const CRATER_LOOKS = [
 export const craterLook = (c, id) => CRATER_LOOKS[Math.floor(hash(craterSeed(c, id), 3, 3) * CRATER_LOOKS.length)];
 const craterSeed = (c, id) => (id * 7919 + Math.round(c.x * 100) * 31 + Math.round(c.y * 100) * 17) | 0;
 
-const CH = 16, CS = CH * CH;
+const CH = 16, CS = CH * CH, CB = CS * 12 + 2 * CH * 4; // a chunk's bytes
 const TONE = [0x15131a, 0x1e130d, 0x0b0d1a, 0x121016].map(abgr); // rubber, soot, oil, char (burnt road, in its own hue)
 export const TONE_KEY = { skid: 0, brake: 0, scorch: 1, burn: 1, oil: 2, crater: 3 };
 // marks: CRACK, DARK and GOUGE darken the pixel; SLAB lifts the road's own colour (a broken edge or a chunk of the
@@ -78,26 +79,24 @@ function chunk(L, world, x, y) {
   const ci = (y >> 4) * L.cw + (x >> 4);
   let c = L.chunks[ci];
   if (c) return c;
-  const buf = new ArrayBuffer(CS * 12);
+  const buf = new ArrayBuffer(CB);
   c = { base: new Uint32Array(buf, 0, CS), hot: new Uint32Array(buf, CS * 4, CS), dirt: new Uint8Array(buf, CS * 8, CS),
-    tone: new Uint8Array(buf, CS * 9, CS), h: new Int8Array(buf, CS * 10, CS), mark: new Uint8Array(buf, CS * 11, CS), paint: null };
-  const x0 = (x >> 4) << 4, y0 = (y >> 4) << 4, W = world.W;
-  for (let r = 0; r < CH && y0 + r < world.H; r++) {
-    const n = Math.min(CH, W - x0), i = (y0 + r) * W + x0;
-    c.base.set(world.base.subarray(i, i + n), r * CH);
-    c.hot.set(world.hot.subarray(i, i + n), r * CH);
-  }
+    tone: new Uint8Array(buf, CS * 9, CS), h: new Int8Array(buf, CS * 10, CS), mark: new Uint8Array(buf, CS * 11, CS),
+    hi: new Int32Array(buf, CS * 12, 2 * CH), paint: null }; // hi: per row, where its hot rock sits in the world and which pixels are
+  const x0 = (x >> 4) << 4, y0 = (y >> 4) << 4, n = Math.min(CH, world.W - x0);
+  for (let r = 0; r < CH && y0 + r < world.H; r++) readRow(world, x0, y0 + r, n, c.base, c.hot, r * CH, c.hi, 2 * r);
   L.chunks[ci] = c; L.live.push(ci);
   return c;
 }
 const at = (x, y) => ((y & 15) << 4) | (x & 15);
+const bits = v => { v -= (v >> 1) & 0x5555; v = (v & 0x3333) + ((v >> 2) & 0x3333); v = (v + (v >> 4)) & 0x0f0f; return (v + (v >> 8)) & 31; }; // set bits of 16
 const inside = (world, x, y) => x >= 0 && y >= 0 && x < world.W && y < world.H;
 // a pixel that may be marked: ground or road (never lava), and not the concrete face of a raised road
 function markable(world, x, y) {
-  const i = y * world.W + x, k = world.kind[i];
-  if (k !== KIND.SOLID && k !== KIND.HOT) return false;
+  const b = rockBase(world, x, y); // (0: lava)
+  if (!b) return false;
   const c = world.scar?.chunks[(y >> 4) * world.scar.cw + (x >> 4)];
-  return !WALLS.has(c ? c.base[at(x, y)] : world.base[i]);
+  return !WALLS.has(c ? c.base[at(x, y)] : b);
 }
 
 function hAt(L, x, y) {
@@ -167,9 +166,12 @@ function recompose(world, L, x0, y0, x1, y1) {
     const j = at(x, y), h = c.h[j];
     let f = 1;
     if (h) f = sunlight(L, x, y, h); // only cratered ground is shaded by its slope (never the kerb's rail or a wall face beside it)
-    const dark = DARK[c.dirt[j]], m = c.mark[j], pc = m === M.PAINT ? c.paint[j] : 0, i = y * world.W + x;
-    world.base[i] = paint(c.base[j], f, dark, c.tone[j], m, pc);
-    if (c.hot[j]) world.hot[i] = paint(c.hot[j], f, dark, c.tone[j], m, pc);
+    const dark = DARK[c.dirt[j]], m = c.mark[j], pc = m === M.PAINT ? c.paint[j] : 0;
+    setBase(world, x, y, paint(c.base[j], f, dark, c.tone[j], m, pc));
+    if (c.hot[j]) { // (only hot rock has a hot colour) its place among the world's hot-rock pixels: the row's first, and those left of it
+      const r = (y & 15) << 1, left = c.hi[r + 1] & ((1 << (x & 15)) - 1);
+      if ((c.hi[r + 1] >> (x & 15)) & 1) setHot(world, c.hi[r] + bits(left), paint(c.hot[j], f, dark, c.tone[j], m, pc));
+    }
   }
   L.work += walked; walked = 0;
 }
@@ -210,7 +212,7 @@ export function stamp(world, x, y, r, type, strength = 1) {
       if (xx < 0 || xx >= world.W) continue;
       const d = Math.hypot(dx / r, dy / ry);
       if (d > 1) continue;
-      const k = world.kind[yy * world.W + xx];
+      const k = kindAt(world, xx, yy);
       if (k !== KIND.SOLID && k !== KIND.HOT) continue;
       let amount;
       if (type === 'scorch' || type === 'burn' || type === 'oil') {
@@ -521,11 +523,8 @@ export function resetStamps(world) {
   if (!L) return;
   for (const ci of L.live) {
     const c = L.chunks[ci], x0 = (ci % L.cw) * CH, y0 = Math.floor(ci / L.cw) * CH;
-    for (let r = 0; r < CH && y0 + r < world.H; r++) {
-      const n = Math.min(CH, world.W - x0), i = (y0 + r) * world.W + x0;
-      world.base.set(c.base.subarray(r * CH, r * CH + n), i);
-      world.hot.set(c.hot.subarray(r * CH, r * CH + n), i);
-    }
+    const n = Math.min(CH, world.W - x0);
+    for (let r = 0; r < CH && y0 + r < world.H; r++) writeRow(world, x0, y0 + r, n, c.base, c.hot, r * CH, c.hi[2 * r], c.hi[2 * r + 1]);
     L.chunks[ci] = null;
   }
   Object.assign(L, { live: [], drawn: 0, owner: null, walls: 0, cracks: 0, work: 0 });
@@ -550,5 +549,5 @@ export function scarBytes(world) {
   if (!L) return 0;
   let paints = 0;
   for (const ci of L.live) if (L.chunks[ci].paint) paints++;
-  return L.live.length * CS * 12 + paints * CS * 4 + L.chunks.length * 8;
+  return L.live.length * CB + paints * CS * 4 + L.chunks.length * 8;
 }

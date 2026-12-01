@@ -10,7 +10,7 @@ import { RIGS } from './cars/rigs/index.js';
 import { bakeRig, bakedRig } from './cars/rigs/rig.js';
 import { rigsReady, warmRace, warm, hold } from './cars/rigs/baker.js';
 import { createAnim, stepAnim, feedAnim } from './cars/anim.js';
-import { bakeWorld, KIND } from './render/world/bakeWorld.js';
+import { bakeWorld, KIND, kindAt } from './render/world/bakeWorld.js';
 import { createWorldCache, workerBake } from './game/worlds.js';
 import { warmScars } from './render/world/scars.js';
 import { drawScene, bakeSceneSprites, STACK_TOP } from './render/scene.js';
@@ -414,7 +414,7 @@ function animateWorld(dt) {
   const tl = viewTopLeft(), lava = [];
   for (let k = 0; k < 4; k++) {
     const px = tl.x + ((Math.random() * VIEW_W) | 0), py = tl.y + ((Math.random() * VIEW_H) | 0);
-    if (px < 0 || py < 0 || px >= world.W || py >= world.H || world.kind[py * world.W + px] !== KIND.LAVA) continue;
+    if (px < 0 || py < 0 || px >= world.W || py >= world.H || kindAt(world, px, py) !== KIND.LAVA) continue;
     const a = (px - world.origin.x) / 28, b = (py - world.origin.y) / 14;
     lava.push([(a + b) / 2, (b - a) / 2]);
   }

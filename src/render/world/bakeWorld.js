@@ -6,9 +6,16 @@ import { shade, mix, abgr, rgbOf } from '../voxel/color.js';
 // kind; lava pixels are coloured per frame by composite.js, and "hot" pixels (rock lit by lava, glowing
 // fissures, cliff faces) flicker between their base and hot colours.
 //   layer pixel of a grid point = origin + (gx - gy) * 28, (gx + gy) * 14 - gz * 1.75
-// The world: { W, H, origin, base, hot (ABGR per pixel), kind (per pixel), heat, hotRow, props, toLayer }. Only hot
-// rock has a heat, so `heat` holds one byte per hot-rock pixel (about 6% of the pixels), row by row, left to right:
-// row y's hot-rock pixels are heat[hotRow[y]] to heat[hotRow[y + 1] - 1]. unpackHeat gives the per-pixel form.
+// The world keeps its layers packed (audit G7: most of the layer is the lava sea, and only about 6% is hot rock):
+//   { W, H, origin, spanL, spanR, spanAt, spanBase, spanKind, hotRow, hotBlock, hotColor, heat, props, toLayer }
+//   spans     row y stores only its pixels from spanL[y] to spanR[y] - 1 (from its first to its last pixel that is not
+//             plain lava); everything outside is lava with no colour, computed by the composite like the sea
+//   spanBase  the base colour (ABGR) of each stored pixel: pixel (x, y) is spanBase[spanAt[y] + x]
+//   spanKind  its kind, two bits a pixel at the same index (four to a byte, lowest bits first)
+//   hot rock  hotColor (ABGR) and heat, one per hot-rock pixel, row by row, left to right: row y's are at hotRow[y] to
+//             hotRow[y + 1] - 1; hotBlock[y * ceil(W / 64) + b] counts row y's hot-rock pixels left of x = 64 b
+// Read and write them through kindAt, baseAt, setBase, hotIndex, readRow, writeRow and setHot (below);
+// unpackLayers gives the plain per-pixel layers (base, hot, kind, heat) back, for tests and tools.
 export const KIND = { BG: 0, SOLID: 1, LAVA: 2, HOT: 3 };
 const HX = 28, HY = 14, ZS = 1.75;
 const ROCK = [0x16121a, 0x201a24, 0x2a2330, 0x352c3b, 0x433847, 0x544756];
@@ -125,25 +132,30 @@ export function bakeWorld(track) {
   }
   for (let s = 0; s < 2 * N - 1; s++) for (let x = 0; x < N; x++) { const y = s - x; if (y >= 0 && y < N) drawTile(x, y); }
 
-  // the map is an island in a sea of lava: everything outside it is lava too
-  for (let i = 0; i < kind.length; i++) if (kind[i] === KIND.BG) kind[i] = KIND.LAVA;
+  // the map is an island in a sea of lava: everything outside it is lava too. (Nothing painted it, so it is still BG
+  // here: this pass reads BG as lava, and packLayers stores it as lava. BG is 0 and LAVA 2, so v | 2 is 2 for both.)
+  if (KIND.BG !== 0 || KIND.LAVA !== 2 || KIND.SOLID !== 1 || KIND.HOT !== 3) throw new Error('bakeWorld expects KIND BG 0, SOLID 1, LAVA 2, HOT 3');
 
   // lava sits below the rock: cliffs drop into it, and rock right next to it glows. Decided from a
   // snapshot of the kinds, so converting one row never makes the next row look like it is under rock.
   const was = kind.slice();
+  // (a lava pixel's cliff is the rock nearest above it, within 8 rows with only lava between: every kind is lava-like
+  // or rock, so that is the column's last rock row, kept per column as the rows go down)
+  const rockAt = new Int32Array(W).fill(-1e9);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
-    if (was[i] === KIND.LAVA) {
-      let k = 0;
-      for (let j = 1; j <= 8 && y - j >= 0; j++) { const a = was[i - j * W]; if (a === KIND.SOLID || a === KIND.HOT) { k = j; break; } else if (a !== KIND.LAVA) break; }
-      if (!k) continue;
+    if ((was[i] | 2) === 2) { // lava (or the sea, still BG)
+      const k = y - rockAt[x];
+      if (k > 8) continue;
       let c = mix(0x3e3140, 0x140d14, (k - 1) / 7);
       if (hash(x, 0, 5) < 0.3) c = shade(c, 0.78);
       if (k === 1) c = 0x5a4a5c;
       base[i] = abgr(c); kind[i] = KIND.HOT; hot[i] = abgr(mix(c, 0xff5a1a, 0.25 + k * 0.07)); heat[i] = Math.min(255, k * 36);
-    } else if (was[i] === KIND.SOLID) {
+    } else {
+      rockAt[x] = y; // solid or hot rock
+      if (was[i] !== KIND.SOLID) continue;
       for (let j = 1; j <= 3; j++) {
-        if ((x + j < W && was[i + j] === KIND.LAVA) || (x - j >= 0 && was[i - j] === KIND.LAVA) || (y + j < H && was[i + j * W] === KIND.LAVA)) {
+        if ((x + j < W && (was[i + j] | 2) === 2) || (x - j >= 0 && (was[i - j] | 2) === 2) || (y + j < H && (was[i + j * W] | 2) === 2)) {
           kind[i] = KIND.HOT; heat[i] = 60 * (4 - j); hot[i] = abgr(mix(rgbOf(base[i]), 0xff7a2a, 0.32));
           break;
         }
@@ -151,25 +163,126 @@ export function bakeWorld(track) {
     }
   }
 
-  return withToLayer({ W, H, origin, base, hot, kind, ...packHeat(kind, heat, W, H), props: terrain.props });
+  return withToLayer({ W, H, origin, ...packLayers(base, hot, kind, heat, W, H), props: terrain.props });
 }
 
-// The per-pixel heat (zero off hot rock) as one byte per hot-rock pixel, row by row (see the top of this file).
-export function packHeat(kind, perPixel, W, H) {
-  const hotRow = new Uint32Array(H + 1);
+// ---- the packed layers (see the top of this file) -----------------------------------------------------------------
+const LAVA_K = KIND.LAVA, HOT_K = KIND.HOT;
+const blocks = W => (W + 63) >> 6; // hotBlock entries a row: one per 64 pixels
+
+// The per-pixel layers as the bake paints them, packed; BG (never painted: the sea) is stored as lava. Exact:
+// unpackLayers gives every byte back (with lava for BG), provided nothing off hot rock has a hot colour or a heat (the
+// bake never gives one; tests/world.test.js and tools/composite-proof.mjs check the unpacked layers against the bake's).
+export function packLayers(base, hot, kind, heat, W, H) {
+  if (W > 65535) throw new Error('packLayers: hotBlock counts a row in 16 bits');
+  const spanL = new Int32Array(H), spanR = new Int32Array(H), spanAt = new Int32Array(H), hotRow = new Uint32Array(H + 1);
+  const NB = blocks(W), hotBlock = new Uint16Array(H * NB);
+  // the spans: from each row's first to its last pixel that is not plain lava (lava with no colour)
   let n = 0;
-  for (let y = 0; y < H; y++) { hotRow[y] = n; for (let i = y * W, e = i + W; i < e; i++) if (kind[i] === KIND.HOT) n++; }
-  hotRow[H] = n;
-  const heat = new Uint8Array(n);
-  for (let i = 0, j = 0; j < n; i++) if (kind[i] === KIND.HOT) heat[j++] = perPixel[i];
-  return { heat, hotRow };
+  for (let y = 0, r = 0; y < H; y++, r += W) {
+    let L = 0, R = W;
+    while (L < W && (kind[r + L] | 2) === 2 && base[r + L] === 0 && hot[r + L] === 0) L++;
+    if (L === W) L = R = 0;
+    else while ((kind[r + R - 1] | 2) === 2 && base[r + R - 1] === 0 && hot[r + R - 1] === 0) R--;
+    spanL[y] = L; spanR[y] = R; spanAt[y] = n - L; n += R - L;
+  }
+  // one walk over the spans: colours, kinds, and hot rock (into room for every span pixel, cut to size after)
+  const spanBase = new Uint32Array(n), spanKind = new Uint8Array(((n + 15) >> 4) << 2); // whole 32-bit words
+  const hotAll = new Uint32Array(n), heatAll = new Uint8Array(n);
+  let h = 0;
+  for (let y = 0, r = 0; y < H; y++, r += W) {
+    const L = spanL[y], R = spanR[y], at = spanAt[y], hb = y * NB, h0 = h;
+    hotRow[y] = h;
+    spanBase.set(base.subarray(r + L, r + R), at + L);
+    for (let x = L; x < R; x++) {
+      if ((x & 63) === 0) hotBlock[hb + (x >> 6)] = h - h0; // a block gets the row's count left of its first pixel
+      const i = r + x, p = at + x, k = kind[i] || LAVA_K;
+      spanKind[p >> 2] |= k << ((p & 3) << 1);
+      if (k === HOT_K) { hotAll[h] = hot[i]; heatAll[h++] = heat[i]; }
+    }
+    for (let b = (R + 63) >> 6; b < NB; b++) hotBlock[hb + b] = h - h0; // (blocks left of the span keep 0)
+  }
+  hotRow[H] = h;
+  return { spanL, spanR, spanAt, spanBase, spanKind, hotRow, hotBlock, hotColor: hotAll.slice(0, h), heat: heatAll.slice(0, h) };
 }
 
-// The heat back as one byte per pixel, for the tests and tools that compare whole layers.
-export function unpackHeat(world) {
-  const { kind, heat } = world, out = new Uint8Array(kind.length);
-  for (let i = 0, j = 0; i < kind.length; i++) if (kind[i] === KIND.HOT) out[i] = heat[j++];
-  return out;
+// The plain per-pixel layers back (W x H each: base, hot, kind, heat), for the tests and tools that compare layers.
+export function unpackLayers(world) {
+  const { W, H, spanL, spanR, spanAt, spanBase, spanKind, hotColor, heat: packedHeat } = world, N = W * H;
+  const base = new Uint32Array(N), hot = new Uint32Array(N), kind = new Uint8Array(N).fill(LAVA_K), heat = new Uint8Array(N);
+  for (let y = 0, r = 0, h = 0; y < H; y++, r += W) {
+    const L = spanL[y], R = spanR[y], at = spanAt[y];
+    base.set(spanBase.subarray(at + L, at + R), r + L);
+    for (let x = L; x < R; x++) {
+      const p = at + x, k = (spanKind[p >> 2] >> ((p & 3) << 1)) & 3;
+      kind[r + x] = k;
+      if (k === HOT_K) { hot[r + x] = hotColor[h]; heat[r + x] = packedHeat[h++]; }
+    }
+  }
+  return { base, hot, kind, heat };
+}
+
+// The kind of layer pixel (x, y) (y inside the layer; x anywhere: off the stored span is lava).
+export function kindAt(world, x, y) {
+  if (x < world.spanL[y] || x >= world.spanR[y]) return LAVA_K;
+  const p = world.spanAt[y] + x;
+  return (world.spanKind[p >> 2] >> ((p & 3) << 1)) & 3;
+}
+// Its base colour (ABGR; 0 off the stored span, as the bake leaves the sea), and a new one (ignored off the span:
+// nothing there is ever shown but computed lava).
+export function baseAt(world, x, y) {
+  return x < world.spanL[y] || x >= world.spanR[y] ? 0 : world.spanBase[world.spanAt[y] + x];
+}
+// The base colour of a rock pixel (solid or hot rock: never 0, as every painted colour is opaque), or 0 for lava.
+export function rockBase(world, x, y) {
+  const L = world.spanL[y];
+  if (x < L || x >= world.spanR[y]) return 0;
+  const p = world.spanAt[y] + x;
+  return (world.spanKind[p >> 2] >> ((p & 3) << 1)) & 1 ? world.spanBase[p] : 0; // SOLID 1 and HOT 3 are the odd kinds
+}
+export function setBase(world, x, y, v) {
+  if (x >= world.spanL[y] && x < world.spanR[y]) world.spanBase[world.spanAt[y] + x] = v;
+}
+// Where row y's first hot-rock pixel at or right of x sits in hotColor and heat.
+export function hotIndex(world, x, y) {
+  const L = world.spanL[y], R = world.spanR[y];
+  if (x <= L) return world.hotRow[y];
+  if (x >= R) return world.hotRow[y + 1];
+  let h = world.hotRow[y] + world.hotBlock[y * blocks(world.W) + (x >> 6)];
+  const K = world.spanKind, at = world.spanAt[y], e = at + x; // count the hot rock from the block's start to x
+  let p = at + Math.max(L, x & ~63);
+  for (; p < e && (p & 3); p++) if (((K[p >> 2] >> ((p & 3) << 1)) & 3) === HOT_K) h++;
+  for (; p + 4 <= e; p += 4) h += HOT4[K[p >> 2]]; // four at a time
+  for (; p < e; p++) if (((K[p >> 2] >> ((p & 3) << 1)) & 3) === HOT_K) h++;
+  return h;
+}
+// how many of a kinds byte's four pixels are hot rock
+const HOT4 = Uint8Array.from({ length: 256 }, (_, b) => [0, 2, 4, 6].filter(s => ((b >> s) & 3) === HOT_K).length);
+// A new hot colour for the hot-rock pixel at index h (from hotIndex or readRow).
+export function setHot(world, h, v) { world.hotColor[h] = v; }
+
+// Row y's pixels x0 to x0 + n - 1 (n <= 31) into base[o..] and hot[o..] (0 off hot rock); meta[m] gets the hotColor
+// index of the first hot-rock pixel among them, and meta[m + 1] which of them are hot rock (bit k for pixel x0 + k).
+export function readRow(world, x0, y, n, base, hot, o, meta, m) {
+  const L = world.spanL[y], R = world.spanR[y], at = world.spanAt[y], K = world.spanKind, B = world.spanBase, C = world.hotColor;
+  let h = hotIndex(world, x0, y), mask = 0;
+  meta[m] = h;
+  for (let k = 0; k < n; k++) {
+    const x = x0 + k;
+    if (x < L || x >= R) { base[o + k] = 0; hot[o + k] = 0; continue; }
+    const p = at + x;
+    base[o + k] = B[p];
+    if (((K[p >> 2] >> ((p & 3) << 1)) & 3) === HOT_K) { hot[o + k] = C[h++]; mask |= 1 << k; } else hot[o + k] = 0;
+  }
+  meta[m + 1] = mask;
+}
+// And back: the base colours of row y's pixels x0 to x0 + n - 1 from base[o..], and the hot colours of those the
+// mask (from readRow) marks hot rock from hot[o..], the first of them at hotColor index h.
+export function writeRow(world, x0, y, n, base, hot, o, h, mask) {
+  const L = world.spanL[y], R = world.spanR[y], at = world.spanAt[y], B = world.spanBase, C = world.hotColor;
+  const a = Math.max(x0, L), e = Math.min(x0 + n, R);
+  if (e > a) B.set(base.subarray(o + a - x0, o + e - x0), at + a);
+  for (let k = 0; mask; k++, mask >>>= 1) if (mask & 1) C[h++] = hot[o + k];
 }
 
 // Gives a world (fresh, or cloned back from the bake worker, where functions can't travel) its grid-to-layer mapping.
