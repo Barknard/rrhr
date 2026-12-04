@@ -1,16 +1,17 @@
-// King Cinder's voice in the transmission, for the browser: which recording says a head shot, playing it on the
+// A boss's voice in the transmission, for the browser: which recording says a head shot, playing it on the
 // voice bus through the audio player, and its loudness for the jaw and the typing (transmission.js
-// createTransmissionRun's `voice`). His recordings: assets/audio/boss/kingCinder/manifest.json, the entries with a
-// `line` (CINDER_SAYS key) and a `driver`; the extra line's beat carries its own file.
+// createTransmissionRun's `voice`). His recordings: assets/audio/boss/<boss key>/manifest.json (King Cinder's:
+// assets/audio/boss/kingCinder/), the entries with a `line` (a beat's `says` key: CINDER_SAYS, CHARLIE_SAYS) and a
+// `driver`; the extra line's beat carries its own file. A boss with no folder yet plays his head shots as text.
 import { speechSpan } from '../audio/audioPlayer.js';
-import { envelopeOf, createTransmissionRun, WITH_BOSS_LINE } from './transmission.js';
+import { envelopeOf, createTransmissionRun, castHeads, WITH_BOSS_LINE } from './transmission.js';
+import { createLineDraw } from '../game/bossIntro.js';
 
-const MANIFEST = 'assets/audio/boss/kingCinder/manifest.json', WORDS = 'assets/audio/boss/kingCinder/words.json';
+const folder = boss => `assets/audio/boss/${boss}/`;
 const fetchJson = url => () => fetch(url).then(r => {
-  if (!r.ok) throw new Error(`king cinder ${url}: ${r.status}`);
+  if (!r.ok) throw new Error(`boss voice ${url}: ${r.status}`);
   return r.json();
 });
-const fetchManifest = fetchJson(MANIFEST), fetchWords = fetchJson(WORDS);
 // A recording decoded on its own (not through the player, which keeps its buffers to itself), only to measure it.
 async function decodeFile(path) {
   const AC = globalThis.OfflineAudioContext ?? globalThis.webkitOfflineAudioContext;
@@ -25,12 +26,13 @@ const measure = buf => (buf?.getChannelData ? envelopeOf(buf.getChannelData(0), 
 // audio: the player (playSequence, stopVoice, latency); hush(): quiets Mel before he speaks; now(): a real clock in
 // seconds (the game clamps a long frame, his voice runs on regardless); loadWords: his recordings' word timings
 // (words.json; missing or failing: the words type by his loudness, as before).
-export function createTransmissionVoice({ audio, hush = () => {}, load = fetchManifest, loadWords = fetchWords, decode = decodeFile, now = () => performance.now() / 1000 } = {}) {
+// boss: whose folder (King Cinder's unless given).
+export function createTransmissionVoice({ audio, hush = () => {}, boss = 'kingCinder', load = fetchJson(folder(boss) + 'manifest.json'), loadWords = fetchJson(folder(boss) + 'words.json'), decode = decodeFile, now = () => performance.now() / 1000 } = {}) {
   let entries = null, all = [], timed = {}, loading = null, gen = 0; // gen: a stop() cancels a line still loading
   const envs = new Map(); // file -> envelope | null (once measured)
   const ready = () => (loading ??= (async () => {
     const [m, w] = await Promise.all([Promise.resolve().then(load).catch(() => null), Promise.resolve().then(loadWords).catch(() => null)]);
-    all = Array.isArray(m) ? m.filter(e => e?.file) : [];
+    all = Array.isArray(m) ? m.filter(e => e?.file && !e.stale) : []; // stale: the line was rewritten, its take not yet
     entries = all.filter(e => e.line);
     timed = w && typeof w === 'object' ? w : {};
   })());
@@ -57,6 +59,8 @@ export function createTransmissionVoice({ audio, hush = () => {}, load = fetchMa
     },
     stop() { gen++; audio.stopVoice(); },
     envelope(beat, driver) { const f = fileOf(beat, driver); return f ? envs.get(f) ?? null : null; },
+    // The line keys he has a recording of for this driver (a line without a driver: for anyone), once the list loads.
+    async recorded(driver) { await ready(); return new Set(entries.filter(e => !e.driver || e.driver === driver).map(e => e.line)); },
     // The recording's timed words ([[word, start, end]] into the file), or null.
     words(beat, driver) { const f = fileOf(beat, driver), id = f && all.find(e => e.file === f)?.id; return (id && timed[id]?.words) || null; },
     latency: () => audio.latency?.() ?? 0,
@@ -66,11 +70,17 @@ export function createTransmissionVoice({ audio, hush = () => {}, load = fetchMa
 }
 
 // main.js's transmission: one call to start one. name: TRANSMISSIONS key; script: TRANSMISSIONS[name]; voice: the
-// createTransmissionVoice; voiceOn: the voice setting; bossLines: createBossLines (his ten, for WITH_BOSS_LINE).
-export function startTransmission(name, script, { player = 'DRIVER', driver = null, voice, voiceOn, bossLines = null }) {
+// createTransmissionVoice; voiceOn: the voice setting; bossLines: createBossLines (his ten, for WITH_BOSS_LINE);
+// lineDraw: createLineDraw (game/bossIntro.js), the bags his head shots' lines are drawn from (transmission.js
+// castHeads): with the voice on, from the lines recorded for this driver, once his list has loaded; off, from all.
+export function startTransmission(name, script, { player = 'DRIVER', driver = null, voice, voiceOn, bossLines = null, lineDraw = createLineDraw() }) {
   const extra = WITH_BOSS_LINE.has(name) && bossLines ? bossLines.next().catch(() => null) : null;
   const on = voiceOn && voice ? voice : null;
-  on?.prepare(script, driver);
+  // (a voice that cannot say what he recorded: his scripted lines, as before)
+  const cast = !lineDraw || (on && !on.recorded) ? null : Promise.resolve(on ? on.recorded(driver) : null)
+    .then(recorded => castHeads(script, { recorded, draw: lineDraw.peek }));
+  const run = createTransmissionRun(script, { name: player, driver, voice: on, extra, cast });
+  if (on) (cast ?? Promise.resolve()).then(() => on.prepare(run.beats, driver), () => on.prepare(run.beats, driver)); // (measures the lines drawn)
   if (on && extra) extra.then(line => line && on.prepare([{ shot: 'head', file: line.file }], driver));
-  return createTransmissionRun(script, { name: player, driver, voice: on, extra });
+  return run;
 }

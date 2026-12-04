@@ -126,7 +126,7 @@ function substep(car, throttle, steer, dt, track) {
     } else {
       fwd *= 1 - 0.8 * dt;
     }
-    lat *= Math.exp(-s.grip * dt);
+    lat *= Math.exp(-s.grip * (car.gripMul ?? 1) * dt); // gripMul: a track hazard this step (src/track/hazards.js)
     car.vx = fwd * c - lat * sn;
     car.vy = fwd * sn + lat * c;
     // Steering turns the nose; velocity catches up through grip next step, which is the drift.

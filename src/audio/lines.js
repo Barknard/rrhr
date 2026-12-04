@@ -767,6 +767,26 @@ export const LINES = {
     "[laughs] {name}, I watched your last three races. [snorts] Piss-poor. I'm not even worried.",
     "[dramatically] The Slaghog is hungry, {name}. And you look like lunch, you crunchy little tosser."
   ],
+  "charlie_intro": [
+    "[excited] Fuck all o' ye, ya cunts! Welcome back tae the show! Tonight we've got four races an' wan sad wee prick called {name} that cannae fuckin' drive. [laughs] Ye drive like yer maw, ya useless fanny, an' she's been deid ten year!",
+    "[mischievously] {name}! Ye beat that roastit lava bawbag? [laughs] Gie's peace. Oot here I don't melt losers, I batter the fuck oot them in high definition an' flog the replay tae their maws, ya jammy wee shitebag.",
+    "[dramatically] Don't you touch that dial, {name}. Every track on this board is ma channel, an' you're the shite two in the mornin' infomercial naebody's steamin' enough tae sit through, ya slaverin' fud.",
+    "[excited] Welcome back tae... [deadpan] the weather. Pishin' doon, wi' a hunner percent chance o' yer coupon meetin' a wall at ninety. [excited] Back tae {name}, the thickest cunt that ever sat ahint a steerin' wheel!",
+    "[excited] Ratings are through the fuckin' roof, {name}! [laughs] Every crash is a hit, so dae us aw a favour an' blow up on camera, ya walkin' midden o' scrap metal shite.",
+    "[deadpan] Four races, {name}. Three tae warm up the crowd. Wan tae scrape whit's left o' ye aff ma board wi' a fuckin' fish slice.",
+    "[dramatically] I am Computer Chip Charlie, an' you, {name}, are a cancelled show, a deid pixel, a fuckin' roundin' error. Drive. Crash. Click.",
+    "[mischievously] Win ma show, {name}, an' ye get ma motor an' the keys tae the studio. Lose, ya useless sack o' shite, an' yer crash plays on a loop on ma channel forever, right next tae the fuckin' test card."
+  ],
+  "charlie_taunt": [
+    "[excited] It's the finale, {name}! [laughs] Lights are hot, the crowd's steamin', an' you're the only daft prick in the buildin' that hasnae worked oot you're the fuckin' punchline!",
+    "[deadpan] Three races o' pure jammy fuckin' luck, {name}. Lovely. But this is ma studio, ya bawbag, an' the script's awready written. Ye die in the third act.",
+    "[mischievously] Welcome tae the Mainframe, {name}. Smile for the big screen, ya glaikit bastart. I want the whole fuckin' country tae see yer coupon when I lap ye.",
+    "[sarcastic] Nice points, {name}. Shame I own the scoreboard, ya gullible wee cunt. [laughs] I rigged it before ye'd even fun' the fuckin' ignition.",
+    "[excited] Stay tuned, ya bawbags! [deadpan] We are experiencin' technical difficulties. [excited] Efter the break I'm gonnae rip yer fuckin' wheels aff, {name}, an' shove 'em right up yer arse on live telly!",
+    "[dramatically] Wan race left, {name}. Win, an' you're a star. Lose, an' you're static, background noise, a skid mark on the end credits, ya fanny.",
+    "[laughs] {name}, I watched yer last three races in slow motion. [snorts] Twice. A steamin' seagull in a shoppin' trolley drives better than you, an' at least it has the decency tae look affronted, ya clueless wee fud.",
+    "[mischievously] Overclock's warmed up, {name}. Four laps, then I unplug yer sorry arse, an' no' wan fuckin' person on the planet'll notice the difference, ya total waste o' electricity."
+  ],
   "boss_enter": [
     "[dramatically] Ladies and gentlemen, KING CINDER! Seven feet of angry rock and zero bloody chill!",
     "[shouting] The King is on the grid! Everybody act natural and try not to shit yourselves!",
@@ -816,6 +836,56 @@ export const LINES = {
     "[laughs] {name} lost to a guy made of gravel! [chuckles] Gravel, you fuckwits!",
     "[sighs] King Cinder takes it. Somebody hose down {name}'s ego, the scorched dickhead.",
     "[sarcastic] Cinder wins again! Somebody get {name} a participation trophy. A fireproof one, the useless bellend."
+  ],
+  "boss_any_enter": [
+    "[dramatically] Ladies and gentlemen, the final boss of this whole bloody circus... {boss}! Lock up your cars and hide your mothers!",
+    "[shouting] {boss} is on the grid! Everybody clench, and I mean EVERYTHING!",
+    "[sarcastic] Oh, lovely, {boss} turned up. My therapist said this would happen. Charged me two hundred bucks to say it, too.",
+    "[excited] Welcome to {track}, folks! Tonight's special guest is {boss}, and tonight's special is YOU, served flat!",
+    "[groans] It's {boss}. On my grid. In my lifetime. Which fuckwit signed off on this?",
+    "[mischievously] Fun fact about {boss}: the last driver who won this race is still missing. Nobody's looked very hard.",
+    "[deadpan] Here's the thing about {boss}. Nobody asked for this. Nobody wanted this. And yet, here we fucking are.",
+    "[excited] The boss is HERE! {boss}! Somebody call my lawyer, my priest and my second ex-wife, in that order!"
+  ],
+  "boss_any_leads": [
+    "[groans] {boss} takes the lead. Course it does. That's why they call it the boss, you useless shower of shite!",
+    "[shouting] {boss} is out front! Somebody DO something, you overpaid gobshites!",
+    "[sarcastic] And {boss} leads. Lovely. Everybody else is just here to make the replay look busy.",
+    "[deadpan] First place, {boss}. Second place, the smell of fear. Third place, whoever's crying.",
+    "[laughs] {boss} just strolled past the lot of you! [snorts] Like a bouncer through a queue of drunks!",
+    "[surprised] {boss} is in FRONT! How the fuck did that happen? I looked away for ONE smoke!",
+    "[mischievously] {boss} leads, and {loser} just got shoved down the order like a drunk uncle at a wedding!",
+    "[shouting] {boss} has the lead! Somebody knock that smug bastard off the top step!"
+  ],
+  "boss_any_wrecked": [
+    "[shouting] {boss} IS DOWN! The boss just got BOSSED!",
+    "[surprised] Somebody wrecked {boss}! That's either very brave or very stupid, and I love it!",
+    "[laughs] {boss} blew up! [laughs harder] Big talk, little fireball!",
+    "[excited] {boss} is scrap! Christmas came early, you beautiful lunatics!",
+    "[shouting] {boss} is wrecked! Don't get cocky, you dozy sods, bosses come back angrier!",
+    "[impressed] They've put {boss} in the bin! I didn't think the big bastard had a weak spot!",
+    "[mischievously] Down goes {boss}! Somebody's getting a very nasty phone call after this race.",
+    "[sarcastic] Oh no, {boss} got wrecked. Anyway. [chuckles] Best thing I've seen since my divorce."
+  ],
+  "boss_any_beaten": [
+    "[shouting] {boss} is FINISHED! Long live {name}, you magnificent bastard!",
+    "[impressed] {name} just beat {boss}! I said you were shit, and I stand by that, but GOOD shit!",
+    "[excited] {name} did it! {boss} is going home in a bin bag! Strewth!",
+    "[laughs] {boss} LOST! [snorts] To {name}! I'm framing this and hanging it in the dunny!",
+    "[shouting] Bow down to {name}! {boss} just became a footnote!",
+    "[sarcastic] Hey {boss}, how's it feel, you pompous prick? {name} just wiped the floor with you!",
+    "[dramatically] Tonight, a legend is born. {name} has beaten {boss}. [sighs] I need a lie down and a stiff drink.",
+    "[impressed] Unbelievable! {name} out-drove {boss}! Somebody drug-test that maniac!"
+  ],
+  "boss_any_wins": [
+    "[groans] {boss} wins. And {name} gets to go home and explain this to their mum, the poor sod.",
+    "[laughs] {boss} takes it! [snorts] {name}, you got done like a dinner, ya muppet!",
+    "[sarcastic] {boss} wins! Great job, {name}, you knobhead. You made the boss look easy.",
+    "[deadpan] {boss} wins. {name}, try again. Bring a better car. And a better face.",
+    "[dramatically] The boss stays the boss! {boss} reigns! Bugger!",
+    "[sighs] {boss} takes it. Somebody scrape {name} off the track, the flattened dickhead.",
+    "[sarcastic] {boss} wins again! Somebody get {name} a participation ribbon, the useless bellend.",
+    "[laughs] {name} lost to {boss}! [chuckles] On live telly! I'll be dining out on this for a month!"
   ]
 };
 
@@ -1240,6 +1310,16 @@ export const TRIGGERS = {
     "chance": 1,
     "cooldown": 0
   },
+  "charlie_intro": {
+    "priority": 6,
+    "chance": 1,
+    "cooldown": 0
+  },
+  "charlie_taunt": {
+    "priority": 6,
+    "chance": 1,
+    "cooldown": 0
+  },
   "boss_enter": {
     "priority": 5,
     "chance": 1,
@@ -1261,6 +1341,31 @@ export const TRIGGERS = {
     "cooldown": 0
   },
   "boss_wins": {
+    "priority": 6,
+    "chance": 1,
+    "cooldown": 0
+  },
+  "boss_any_enter": {
+    "priority": 5,
+    "chance": 1,
+    "cooldown": 0
+  },
+  "boss_any_leads": {
+    "priority": 3,
+    "chance": 0.7,
+    "cooldown": 10
+  },
+  "boss_any_wrecked": {
+    "priority": 5,
+    "chance": 1,
+    "cooldown": 0
+  },
+  "boss_any_beaten": {
+    "priority": 6,
+    "chance": 1,
+    "cooldown": 0
+  },
+  "boss_any_wins": {
     "priority": 6,
     "chance": 1,
     "cooldown": 0

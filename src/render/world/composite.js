@@ -1,28 +1,13 @@
-import { KIND } from './bakeWorld.js';
-import { NOISE, NOISE2 } from './noise.js';
-import { abgr } from '../voxel/color.js';
+import { KIND } from './kinds.js';
+import { themeOf } from '../../kit/packs.js';
 
-// Per-frame world compositing: copies the visible part of the baked layer into `out` (ABGR), computing
-// flowing lava per pixel (two scrolling noise layers through a threshold palette with 4×4 Bayer dither)
-// and flickering the hot rock. Outside the baked layer is open lava sea. Pure: the browser blits `out`.
+// Per-frame world compositing, for every world theme (its series pack's theme/theme.js, found by the world's theme key,
+// src/kit/packs.js themeOf): copies the visible part of the baked layer into `out` (ABGR), computing the sea per pixel
+// (the theme's sea()) and flickering the hot ground (the theme's glow()), then the theme's own pixels (its overlay()).
+// Outside the baked layer is open sea. Pure: the browser blits `out`.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const B16 = Float64Array.from(BAYER, v => v / 16); // the dither thresholds (k/16 is exact, so the same values)
-const LAVA_T = [0.34, 0.40, 0.445, 0.47, 0.52, 0.58, 0.65, 0.72];
-const LAVA_C = [0x1c0808, 0x32100b, 0x55190d, 0xffa437, 0xa81e0c, 0xd83c16, 0xf86a1e, 0xffa232, 0xffe07a].map(abgr);
-export const LAVA_PALETTE = LAVA_C;
 const LAVA = KIND.LAVA, HOT = KIND.HOT;
-
-// palette index by brightness, at 1/1024 steps (replaces a threshold search per pixel)
-const LUT = new Uint8Array(1024).map((_, k) => { let i = 0; while (i < 8 && k / 1024 > LAVA_T[i]) i++; return i; });
-const lutIndex = v => LUT[Math.max(0, Math.min(1023, (v * 1024) | 0))];
-
-// one lava pixel; `wave` is the slow swell sin(t*1.7 + gx*0.8 + gy*0.3), stepped along the row by the caller
-function lava(gx, gy, t, b, wave) {
-  const u1 = (gx * 14 + t * 1.3 + 4096) | 0, v1 = (gy * 14 - t * 0.5 + 4096) | 0;
-  const u2 = (gx * 9 - t * 0.8 + 4196) | 0, v2 = (gy * 9 + t * 1.0 + 4096) | 0;
-  const v = NOISE[((v1 & 255) << 8) | (u1 & 255)] * 0.55 + NOISE2[((v2 & 255) << 8) | (u2 & 255)] * 0.45 + 0.035 * wave + (b - 0.47) * 0.045;
-  return LAVA_C[lutIndex(v)];
-}
 const HX = 28, HY = 14;
 
 // Where each layer row has lava or hot rock: its runs as [start, end, h] triples, a run all lava (h = -1) or all hot
@@ -73,6 +58,7 @@ export const compositeStats = { lit: 0, stepped: 0 };
 // output byte) is exactly what that walk gives; past the row's last such pixel nothing needs it and stepping stops.
 export function composite(world, camX, camY, t, out, W = 640, H = 360) {
   const { W: WW, H: WH, spanL, spanR, spanAt, spanBase: base, hotColor: hot, heat, origin } = world;
+  const theme = themeOf(world.theme), sea = theme.sea, glow = theme.glow, pal = world.seaPal, f = theme.frame ? theme.frame(t) : 0;
   camX = Math.round(camX); camY = Math.round(camY);
   const step = 1 / (2 * HX);
   const dA = (0.8 - 0.3) * step, cA = Math.cos(dA), sA = Math.sin(dA); // lava swell
@@ -100,7 +86,7 @@ export function composite(world, camX, camY, t, out, W = 640, H = 360) {
     let sx = 0;
     // the sea left of the layer
     for (; sx < x0; sx++, gx += step, gy -= step) {
-      out[o + sx] = lava(gx, gy, t, B16[by | (sx & 3)], sa);
+      out[o + sx] = sea(gx, gy, t, B16[by | (sx & 3)], sa, pal);
       const na = sa * cA + ca * sA; ca = ca * cA - sa * sA; sa = na;
       const nb = sb * cB + cb * sB; cb = cb * cB - sb * sB; sb = nb;
     }
@@ -119,13 +105,13 @@ export function composite(world, camX, camY, t, out, W = 640, H = 360) {
       lit += to - from;
       if (runs[j + 2] < 0) {
         for (; sx < to; sx++, gx += step, gy -= step) {
-          out[o + sx] = lava(gx, gy, t, B16[by | (sx & 3)], sa);
+          out[o + sx] = sea(gx, gy, t, B16[by | (sx & 3)], sa, pal);
           const na = sa * cA + ca * sA; ca = ca * cA - sa * sA; sa = na;
           const nb = sb * cB + cb * sB; cb = cb * cB - sb * sB; sb = nb;
         }
       } else {
         for (let h = runs[j + 2] + camX + sx - runs[j]; sx < to; sx++, h++, gx += step, gy -= step) {
-          out[o + sx] = (heat[h] / 255) * (0.6 + 0.4 * sb) > B16[by | (sx & 3)] ? hot[h] : base[at + camX + sx];
+          out[o + sx] = (heat[h] / 255) * glow(gx, gy, t, sb, f) > B16[by | (sx & 3)] ? hot[h] : base[at + camX + sx];
           const na = sa * cA + ca * sA; ca = ca * cA - sa * sA; sa = na;
           const nb = sb * cB + cb * sB; cb = cb * cB - sb * sB; sb = nb;
         }
@@ -140,12 +126,13 @@ export function composite(world, camX, camY, t, out, W = 640, H = 360) {
     }
     lit += W - x1;
     for (; sx < W; sx++, gx += step, gy -= step) {
-      out[o + sx] = lava(gx, gy, t, B16[by | (sx & 3)], sa);
+      out[o + sx] = sea(gx, gy, t, B16[by | (sx & 3)], sa, pal);
       const na = sa * cA + ca * sA; ca = ca * cA - sa * sA; sa = na;
       const nb = sb * cB + cb * sB; cb = cb * cB - sb * sB; sb = nb;
     }
   }
   compositeStats.lit = lit; compositeStats.stepped = stepped;
+  theme.overlay?.(world, camX, camY, t, out, W, H);
   return out;
 }
 

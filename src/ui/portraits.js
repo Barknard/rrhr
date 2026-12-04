@@ -1,6 +1,7 @@
 import { builder } from '../render/voxel/builder.js';
 import { prepareModel, bakeFrame } from '../render/voxel/bake.js';
 import { shade } from '../render/voxel/color.js';
+import { charlie } from './charliePortrait.js';
 
 // Driver portraits: voxel head-and-shoulders busts baked with the HD baker at a three-quarter view.
 // Each has two idle frames (a blink, a glowing cigar, a sparking fuse...). +x is the face side.
@@ -265,11 +266,33 @@ export const PORTRAITS = {
 // The series boss (see src/series/bosses.js); frames 2 and 3 talk. Not enumerable: PORTRAITS' keys stay the
 // roster's (DRIVER_KEYS), while PORTRAITS.kingCinder and bakePortrait('kingCinder', f) still work.
 Object.defineProperty(PORTRAITS, 'kingCinder', { value: kingCinder, enumerable: false });
+Object.defineProperty(PORTRAITS, 'charlie', { value: charlie, enumerable: false }); // Series 2's boss
 
 const PORTRAIT_HEADINGS = 16, PORTRAIT_FRAME = 1; // face turned 22.5 degrees off the camera: a three-quarter view
+const PORTRAIT_VIEW = { charlie: [32, 3] };       // Charlie faces the camera more, 11.25 degrees off front on: [headings, frame]
 const cache = new Map();
+// A portrait at half size, for a small card: each 2x2 block becomes one pixel, the average of its solid pixels where
+// at least two are solid (else clear), so the edges stay hard. Pure. px: Uint32 pixels (canvas byte order).
+export function halfPortrait(px, w, h) {
+  const W = Math.ceil(w / 2), H = Math.ceil(h / 2), out = new Uint32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    let n = 0, c0 = 0, c1 = 0, c2 = 0;
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+      const sx = 2 * x + dx, sy = 2 * y + dy;
+      if (sx >= w || sy >= h) continue;
+      const v = px[sy * w + sx];
+      if ((v >>> 24) < 128) continue;
+      n++; c0 += v & 255; c1 += (v >>> 8) & 255; c2 += (v >>> 16) & 255;
+    }
+    if (n >= 2) out[y * W + x] = ((255 << 24) | (Math.round(c2 / n) << 16) | (Math.round(c1 / n) << 8) | Math.round(c0 / n)) >>> 0;
+  }
+  return { px: out, w: W, h: H };
+}
 export function bakePortrait(key, frame = 0) {
   const id = `${key}:${frame}`;
-  if (!cache.has(id)) cache.set(id, bakeFrame(prepareModel(PORTRAITS[key](frame)), PORTRAIT_FRAME, PORTRAIT_HEADINGS)); // the one heading shown (bakeModel(...)[1], byte for byte)
+  if (!cache.has(id)) {
+    const [headings, k] = PORTRAIT_VIEW[key] ?? [PORTRAIT_HEADINGS, PORTRAIT_FRAME]; // (Charlie's own angle: PORTRAIT_VIEW)
+    cache.set(id, bakeFrame(prepareModel(PORTRAITS[key](frame)), k, headings)); // the one heading shown (bakeModel(...)[k], byte for byte)
+  }
   return cache.get(id);
 }

@@ -5,7 +5,7 @@ import { shortName as short } from './weapons/index.js';
 import { driverDef } from '../series/bosses.js';
 import { drawIcon } from '../ui/icons.js';
 import { drawMinimap } from './minimap.js';
-import { COLOR, LAYOUT, tint, drawStyled, styledWidth } from '../ui/theme.js';
+import { COLOR, LAYOUT, TV_BARS, tint, drawStyled, styledWidth } from '../ui/theme.js';
 
 // Every colour, text size and anchor here comes from ui/theme.js.
 const L = LAYOUT.hud;
@@ -26,6 +26,14 @@ export function afterRaceTap({ series, online, phase, finishedFor, minSecs = 1.2
   if (phase !== 'finished' || online || finishedFor < minSecs) return null;
   return series ? 'series' : 'menu';
 }
+// Series 2: Computer Chip Charlie's Commercial Break (combat/motherboard.js) cuts the minimap to colour bars for a
+// moment. PLACEHOLDER: a first pass at the card.
+function drawCommercial(ctx, mm, t, x, y) {
+  const bw = mm.w / TV_BARS.length;
+  TV_BARS.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + i * bw), y, Math.ceil(bw), mm.h); });
+  ctx.fillStyle = tint('black', 0.65); ctx.fillRect(x, y + mm.h / 2 - 10, mm.w, 20);
+  if (Math.floor(t * 3) % 2) drawStyled(ctx, "WE'LL BE RIGHT BACK", x + mm.w / 2, y + mm.h / 2 - 4, 'small', 'white', { align: 'center' });
+}
 // resultsHint: the line under the results (a series says how to get to the standings).
 export function drawHud(ctx, { race, player, banner, t, portrait = null, minimap = null, resultsHint = RESULTS_HINT, panelX = null, pad = false }) {
   const order = standings(race);
@@ -43,7 +51,8 @@ export function drawHud(ctx, { race, player, banner, t, portrait = null, minimap
   box(ctx, L.lap.x, L.lap.y, L.lap.w, L.lap.h);
   drawStyled(ctx, lapStr, L.lap.x + 3, 6, 'small', 'white');
   drawStyled(ctx, fmt(race.time), L.lap.x + 3, 16, 'small', 'gold');
-  if (minimap) drawMinimap(ctx, minimap, race, player, t, VIEW_W - minimap.w - 3, L.minimap.y); // under the lap timer
+  if (minimap && race.commercialUntil > race.time) drawCommercial(ctx, minimap, t, VIEW_W - minimap.w - 3, L.minimap.y); // Charlie cut it
+  else if (minimap) drawMinimap(ctx, minimap, race, player, t, VIEW_W - minimap.w - 3, L.minimap.y); // under the lap timer
 
   // armor and inventory, bottom-left: what you carry, the key that uses it, and how many shots are left
   // panelX: on a phone the panel starts right of the d-pad (padClearX in game/touch.js)

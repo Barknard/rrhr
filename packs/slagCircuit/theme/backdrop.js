@@ -1,7 +1,7 @@
-import { hash } from '../core/iso.js';
-import { abgr, shade } from '../render/voxel/color.js';
+import { hash, abgr, shade } from '../../../src/kit/api.js';
 
-// A full-screen field of slowly flowing lava for the menus: two scrolling tileable noise layers through a
+// Series 1's menu backdrop (the theme's `backdrop`, src/kit/api.js), and every series' until it has its own:
+// a full-screen field of slowly flowing lava for the menus: two scrolling tileable noise layers through a
 // threshold palette with ordered dithering, the same recipe as the in-game lava. dim darkens it behind panels.
 // It is computed at half resolution and scaled up 2x (a quarter of the per-pixel work), which suits the chunky look.
 const N = 128;

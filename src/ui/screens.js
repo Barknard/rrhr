@@ -1,10 +1,14 @@
 import { createIntroState, skipIntro, stepIntro } from './introVideo.js';
 import { DRIVER_KEYS } from '../drivers/drivers.js';
-import { BOSS, driverDef, vehicleStats } from '../series/bosses.js';
+import { BOSSES, driverDef, vehicleStats } from '../series/bosses.js';
+import { SERIES } from '../kit/packs.js';
+import { seriesCarsFor } from '../series/seriesCars.js';
 import { normalizeCode, CODE_LENGTH } from '../net/protocol.js';
 import { softKeys, startKey, moveKey } from './softKeyboard.js';
 import { WEAPONS, loadoutChoices } from '../combat/weapons.js';
 import { storeItemIds, buy, sellBack } from '../series/store.js';
+import { noUnlocks, readUnlocks } from '../series/series.js';
+import { seriesOpen, seriesOfBoss } from '../series/release.js';
 import { money } from '../series/economy.js';
 
 // The front-end flow as a pure state machine: content gate -> title -> (options) -> CHOOSE YOUR DRIVER ->
@@ -14,7 +18,7 @@ import { money } from '../series/economy.js';
 // { sfx, say: [{trigger, vars}], speak, leave, setSetting: [key, value], start: {mode, player, rivals?},
 //   online: 'host', join: code, saveName, pick, ready, startOnline, leaveOnline, cancelJoin,
 //   seriesNext, seriesRetry, seriesQuit }.
-// Between series races: the standings, then THE SLAG SHOP (enterStore), where the weapons are picked too.
+// Between series races: the standings, then the series' store (enterStore), where the weapons are picked too.
 // Online: HOST ONLINE / JOIN ONLINE (after a one-time name) -> lobby. Picking in the lobby runs the same two
 // phases, and GO returns to the lobby READY. The host starts the race. The boss is never offered online.
 // The front end plays the sfx (ids from docs/audio/sfx-list.md) and the music, and the announcer (say / speak) is
@@ -29,7 +33,7 @@ export const VEHICLE_KEYS = ['grinder', 'widowmaker', 'boneshaker', 'hellwheel',
 // (main.js) asks. The rule is the registry's loadoutChoices: start weapons always, store weapons when owned, crate
 // weapons never. Quick race and online own every store weapon (owned = true); a series owns only what its store
 // sold you (s.owned: the series garage's own list of bought keys, handed over by enterStore; empty at its start).
-export const weaponChoices = (s, slot) => loadoutChoices(slot, s.mode === 'series' && !s.online ? (s.owned ?? []) : true);
+export const weaponChoices = (s, slot) => (s.mode === 'series' && !s.online ? loadoutChoices(slot, s.owned ?? [], s.series?.seriesKey ?? pickedSeries(s).key) : loadoutChoices(slot, true));
 export const FORWARD_WEAPONS = loadoutChoices('forward'); // everything a quick race offers
 export const DROP_WEAPONS = loadoutChoices('drop');
 export const RIDE_ROWS = ['vehicle', 'forward', 'drop', 'go', 'back'];
@@ -59,23 +63,40 @@ const wrap = (i, n) => ((i % n) + n) % n;
 // A hover that lands on a different item ticks (mousemove fires constantly, so the same item stays quiet).
 const hovered = (out, from, to) => { if (to !== from) out.sfx = 'ui_move'; return to; };
 
-// The strips: the roster, plus King Cinder and the Slaghog once beaten (offline quick races only: the series finale
-// already has its own King Cinder, so a series never offers him).
-const bossOn = s => !!s.unlocks?.boss && !s.online && s.mode !== 'series';
-export const driverList = s => (bossOn(s) ? [...DRIVER_KEYS, BOSS.driver] : DRIVER_KEYS);
-export const vehicleList = s => (bossOn(s) ? [...VEHICLE_KEYS, BOSS.vehicle] : VEHICLE_KEYS);
+// The strips: the roster, plus each series boss and his ride once his series is beaten (b.unlock: beaten:<its key>),
+// in series order; offline quick races only: a series finale already has its boss, so a series never offers one. A
+// series run also offers that series' own cars (src/series/seriesCars.js, scoped by its toys switch).
+// A LOCKED series' boss never shows, whatever the saved unlocks say (series/release.js; s.preview: the owner's machine).
+const bossesOn = s => (!s.online && s.mode !== 'series' ? Object.values(BOSSES).filter(b => !!s.unlocks?.[b.unlock] && seriesOpen(seriesOfBoss(b), s.preview)) : []);
+const seriesCarsHere = s => seriesCarsFor(s.mode === 'series' && !s.online ? pickedSeries(s).key : null);
+export const driverList = s => [...DRIVER_KEYS, ...bossesOn(s).map(b => b.driver)];
+export const vehicleList = s => [...VEHICLE_KEYS, ...seriesCarsHere(s), ...bossesOn(s).map(b => b.vehicle)];
+
+// The series a SERIES run can start: every released one, picked on the title menu (Eddie 2026-12-03: "allow me to
+// choose the series in main menu"); winning a series still unlocks its boss and his ride for quick races. A
+// LOCKED series (not released: series/release.js) is never offered, whatever the saved unlocks say; its unlock stays
+// saved, so the player who won it has it the day it is released. s.preview: the owner's own machine (?packs=all).
+export const seriesChoices = s => SERIES.filter(d => seriesOpen(d, s.preview));
+export const pickedSeries = s => seriesChoices(s).find(d => d.key === s.seriesKey) ?? seriesChoices(s)[0] ?? SERIES[0];
+// The series a champion's win opened, for his screen's NEXT line: none when it is locked (NEXT SERIES - COMING SOON).
+export const nextSeries = s => SERIES.find(d => seriesOpen(d, s.preview) && !!s.series?.unlocked?.includes(d.needs)) ?? null;
+// The title menu's label: SERIES names the series picked once there is more than one to choose (left / right).
+export const menuLabel = (s, item) => (item.id === 'series' && seriesChoices(s).length > 1 ? `SERIES: ${pickedSeries(s).name.replace(/^THE /, '')}` : item.label);
 export const pickedDriver = s => driverList(s)[s.select.driverIdx] ?? DRIVER_KEYS[0];
 export const pickedVehicle = s => vehicleList(s)[s.select.vehicleIdx] ?? VEHICLE_KEYS[0];
 
-export function createScreens({ rng = Math.random, settings = DEFAULT_SETTINGS, playerName = '', unlocks = { series2: false, boss: false } } = {}) {
-  return {
-    screen: 'gate', t: 0, rng, settings: { ...DEFAULT_SETTINGS, ...settings }, unlocks: { ...unlocks }, mode: 'race', series: null, seriesIdx: 0, touch: false, pad: false, kb: null,
+// preview: this page may show the LOCKED series (series/release.js previewUnreleased: localhost and ?packs=all only).
+// It is fixed for the page's life: a read-only field, so nothing that holds the state (the debug handle) can set it.
+// unlocks: saved unlocks, either kind (series/series.js readUnlocks reads a save from before the series kit too).
+export function createScreens({ rng = Math.random, settings = DEFAULT_SETTINGS, playerName = '', unlocks = noUnlocks(), preview = false } = {}) {
+  return Object.defineProperty({
+    screen: 'gate', t: 0, rng, settings: { ...DEFAULT_SETTINGS, ...settings }, unlocks: readUnlocks(unlocks), mode: 'race', series: null, seriesIdx: 0, touch: false, pad: false, kb: null,
     playerName, nameInput: '', nameFor: null, joinCode: '', joinStatus: null, joinError: null, online: null, lobby: null,
     menuIdx: 0, optIdx: 0, flash: null,
     select: { step: 'driver', driverIdx: 0, vehicleIdx: 0, row: 'vehicle' },
     loadout: { forward: 'arc', drop: 'mine' },
     player: null, vs: { rivals: [], timer: 0 },
-  };
+  }, 'preview', { value: preview === true, enumerable: true, writable: false, configurable: false });
 }
 
 const TITLE_SPEAK = 'Roll! And! Rock! Hard! Racing!';
@@ -104,6 +125,10 @@ export function input(s, action, arg = 0) {
     case 'title':
       if (action === 'select') s.menuIdx = hovered(out, s.menuIdx, wrap(arg, MENU.length));
       else if (action === 'up' || action === 'down') { s.menuIdx = wrap(s.menuIdx + (action === 'up' ? -1 : 1), MENU.length); out.sfx = 'ui_move'; }
+      else if ((action === 'left' || action === 'right') && MENU[s.menuIdx].id === 'series' && seriesChoices(s).length > 1) { // pick the series
+        const list = seriesChoices(s), i = list.indexOf(pickedSeries(s));
+        s.seriesKey = list[wrap(i + (action === 'left' ? -1 : 1), list.length)].key; out.sfx = 'ui_move';
+      }
       else if (action === 'ok') {
         const item = MENU[s.menuIdx];
         if (item.disabled) { out.sfx = 'ui_back'; s.flash = { text: `${item.label}: COMING SOON`, t: 1.5 }; }
@@ -188,7 +213,7 @@ export function input(s, action, arg = 0) {
         out.say = [{ trigger: `pick_${vehicle}`, vars: sayVars(s) }];
         if (driverDef(driver).fav === vehicle) out.say.push({ trigger: `fav_${driver}`, vars: sayVars(s) });
         if (s.online) { s.screen = 'lobby'; s.lobby.picked = true; Object.assign(out, { pick, ready: true }); } // back to the lobby, READY
-        else if (s.mode === 'series') { s.player = pick; out.start = { mode: 'series', player: pick }; } // the game takes over the screen
+        else if (s.mode === 'series') { s.player = pick; out.start = { mode: 'series', player: pick, series: pickedSeries(s).key }; } // the game takes over the screen
         else { s.player = pick; s.vs = { rivals: pickRivals(s), timer: 0 }; s.screen = 'vs'; }
       }
       break;
@@ -238,7 +263,7 @@ function quitPrompt(s, action, arg, out) {
   else if (action === 'ok') { s.quitAsk = null; s.screen = 'title'; s.series = null; s.store = null; out.seriesQuit = true; out.sfx = 'ui_back'; }
 }
 
-// THE SLAG SHOP between series races. view comes from the series flow (flow.js storeView) and holds the series'
+// The series' store between races. view comes from the series flow (flow.js storeView) and holds the series'
 // own garage, so what is bought here is what the next race gets. Mel says hello; tick() counts the purse on screen.
 export function enterStore(s, view) {
   s.screen = 'store'; s.quitAsk = null;
@@ -300,7 +325,7 @@ function sellItem(s, id, out) {
   fitLoadout(s);
 }
 
-// Between series races: the standings, then SERIES CHAMPION or KING CINDER WINS. view comes from the series flow.
+// Between series races: the standings, then SERIES CHAMPION or the boss's win (<BOSS> WINS). view comes from the series flow.
 // -> what the front end does: on the champion screen Mel crowns the player, once he has finished his race-end line,
 // then roasts the last of the season's regular drivers on the final table (sayAfter: each line waits for the one before
 // instead of cutting it off; onlyRecorded: the roast is left out, caption and all, if that name was never recorded).
@@ -316,7 +341,7 @@ export function enterSeriesScreen(s, screen, view) {
 
 // The name of the last of the season's regular drivers on the final points table, as the screen draws it (ties: the
 // table's own order), or null. The regulars are the player and the three rivals (the rival benched for the finale
-// counts); King Cinder, who races only the finale, is never roasted (Eddie 2026-12-01, pick b).
+// counts); the boss, who races only the finale, is never roasted (Eddie 2026-12-01, pick b).
 export function seasonLast(table) {
   const row = table?.findLast(r => !r.isBoss);
   return (row?.driver && driverDef(row.driver)?.short) || null;

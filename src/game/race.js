@@ -10,6 +10,8 @@ import { upgradedStats } from '../series/economy.js';
 import { combineStats } from '../drivers/drivers.js';
 import { driverSkillSystem } from '../drivers/skills.js';
 import { createScars, scarStep } from '../combat/scars.js';
+import { hazardSystem } from '../track/hazards.js';
+import { motherboardSystem } from '../combat/motherboard.js';
 
 export const FINISH_GRACE = 30;   // s the race keeps going after the first finisher
 export const COUNTDOWN = 3;
@@ -40,13 +42,14 @@ export function createRace({ track, entrants, laps = 4, seed = 1, crateWeapons, 
   const race = {
     track, cars, laps, rng, time: 0, phase: 'countdown', countdown: COUNTDOWN,
     entities: [], events: [], finishOrder: [], firstFinishTime: null, crateWeapons,
-    systems: [weaponControls, combatSystem, weaponSystem, pickupSystem, abilitySystem, driverSkillSystem], onLap: [refillOnLap, gunnerOnLap], onBump: [ramOnBump],
+    systems: [weaponControls, combatSystem, weaponSystem, pickupSystem, abilitySystem, driverSkillSystem, hazardSystem, motherboardSystem], onLap: [refillOnLap, gunnerOnLap], onBump: [ramOnBump],
   };
   race.scars = trackDamage ? createScars(race) : null;
   driverSkillSystem.install(race);
   weaponSystem.install(race);
   setupPickups(race);
   setupAbilities(race);
+  motherboardSystem.install(race); // Series 2's car traits and Charlie's tricks (src/combat/motherboard.js)
   return race;
 }
 

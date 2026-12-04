@@ -1,3 +1,4 @@
+import { toyOpen } from '../../series/toys.js';
 // The weapon registry. Each weapon is one module (src/combat/weapons/<key>.js) whose default export is its whole
 // definition; index.js lists them, in the order crates roll and pickers cycle. Everything that used to switch on
 // weapon keys (firing, entity stepping, crates, the CPU, the snapshot, the pickers) reads these tables instead.
@@ -82,9 +83,10 @@ export function register(w) {
 export const buttonOf = key => (WEAPONS[key]?.slot === 'drop' ? 'drop' : 'forward');
 
 // The weapons a loadout slot can hold. owned: true (quick race and online: every store weapon is free) or the
-// keys bought in the series store.
-export function loadoutChoices(slot, owned = true) {
-  return WEAPON_LIST.filter(w => w.slot === slot && (w.from === 'start' || (w.from === 'store' && (owned === true || owned.includes(w.key))))).map(w => w.key);
+// keys bought in the series store. seriesKey: the series in play (null: quick race, online); a weapon marked with
+// another series (series/toys.js) is left out.
+export function loadoutChoices(slot, owned = true, seriesKey = null) {
+  return WEAPON_LIST.filter(w => w.slot === slot && toyOpen(w.series, seriesKey) && (w.from === 'start' || (w.from === 'store' && (owned === true || owned.includes(w.key))))).map(w => w.key);
 }
 
 // Every number the race runs on that a weapon owns: the online version fingerprints this.

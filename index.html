@@ -11,6 +11,7 @@
   #screen { image-rendering: pixelated; image-rendering: crisp-edges; background: #0d0a10; }
 </style>
 <link rel="modulepreload" href="src/track/tracks.js">
+<link rel="modulepreload" href="src/kit/packs.js">
 <link rel="modulepreload" href="src/track/buildTrack.js">
 <link rel="modulepreload" href="src/series/bosses.js">
 <link rel="modulepreload" href="src/series/flow.js">
@@ -38,6 +39,7 @@
 <link rel="modulepreload" href="src/game/input.js">
 <link rel="modulepreload" href="src/game/gamepad.js">
 <link rel="modulepreload" href="src/game/debug.js">
+<link rel="modulepreload" href="src/series/release.js">
 <link rel="modulepreload" href="src/game/pauseMenu.js">
 <link rel="modulepreload" href="src/ui/hitRegions.js">
 <link rel="modulepreload" href="src/game/race.js">
@@ -54,11 +56,14 @@
 <link rel="modulepreload" href="src/render/minimap.js">
 <link rel="modulepreload" href="src/net/online.js">
 <link rel="modulepreload" href="src/ui/screens.js">
+<link rel="modulepreload" href="packs/index.js">
 <link rel="modulepreload" href="src/cars/carStats.js">
 <link rel="modulepreload" href="src/drivers/drivers.js">
+<link rel="modulepreload" href="src/series/seriesCars.js">
 <link rel="modulepreload" href="src/series/series.js">
 <link rel="modulepreload" href="src/series/store.js">
 <link rel="modulepreload" href="src/combat/weapons/index.js">
+<link rel="modulepreload" href="src/series/toys.js">
 <link rel="modulepreload" href="src/audio/lines.js">
 <link rel="modulepreload" href="src/ui/uiFont.js">
 <link rel="modulepreload" href="src/cars/rigs/grinder.js">
@@ -76,18 +81,24 @@
 <link rel="modulepreload" href="src/cars/rigs/demoDerrick.js">
 <link rel="modulepreload" href="src/cars/rigs/whirlybird.js">
 <link rel="modulepreload" href="src/cars/rigs/slaghog.js">
+<link rel="modulepreload" href="src/cars/rigs/overclock.js">
+<link rel="modulepreload" href="src/cars/rigs/floppy.js">
+<link rel="modulepreload" href="src/cars/rigs/dialUp.js">
 <link rel="modulepreload" href="src/render/voxel/bake.js">
 <link rel="modulepreload" href="src/render/voxel/damageMask.js">
 <link rel="modulepreload" href="src/cars/damage/index.js">
 <link rel="modulepreload" href="src/cars/damage/stages.js">
 <link rel="modulepreload" href="src/render/world/noise.js">
 <link rel="modulepreload" href="src/render/voxel/color.js">
+<link rel="modulepreload" href="src/render/world/kinds.js">
+<link rel="modulepreload" href="src/render/world/packed.js">
 <link rel="modulepreload" href="src/render/world/composite.js">
 <link rel="modulepreload" href="src/render/fx/drawFx.js">
 <link rel="modulepreload" href="src/render/fx/view.js">
 <link rel="modulepreload" href="src/render/shadow.js">
 <link rel="modulepreload" href="src/physics/carPhysics.js">
 <link rel="modulepreload" href="src/render/props.js">
+<link rel="modulepreload" href="src/render/hazards.js">
 <link rel="modulepreload" href="src/render/voxel/compose.js">
 <link rel="modulepreload" href="src/cars/rigs/parts.js">
 <link rel="modulepreload" href="src/cars/rigs/tilt.js">
@@ -96,6 +107,7 @@
 <link rel="modulepreload" href="src/render/fx/kit.js">
 <link rel="modulepreload" href="src/render/world/marks.js">
 <link rel="modulepreload" href="src/ui/icons.js">
+<link rel="modulepreload" href="src/series/shops.js">
 <link rel="modulepreload" href="src/ui/softKeyboard.js">
 <link rel="modulepreload" href="src/series/economy.js">
 <link rel="modulepreload" href="src/core/rng.js">
@@ -106,6 +118,8 @@
 <link rel="modulepreload" href="src/combat/abilities.js">
 <link rel="modulepreload" href="src/drivers/skills.js">
 <link rel="modulepreload" href="src/combat/scars.js">
+<link rel="modulepreload" href="src/track/hazards.js">
+<link rel="modulepreload" href="src/combat/motherboard.js">
 <link rel="modulepreload" href="src/render/smallFont.js">
 <link rel="modulepreload" href="src/combat/weapons/common.js">
 <link rel="modulepreload" href="src/render/weapons/arc.js">
@@ -123,9 +137,11 @@
 <link rel="modulepreload" href="src/render/weapons/railgun.js">
 <link rel="modulepreload" href="src/render/weapons/mortar.js">
 <link rel="modulepreload" href="src/render/weapons/empPulse.js">
+<link rel="modulepreload" href="src/render/weapons/virusMine.js">
+<link rel="modulepreload" href="src/render/weapons/firewall.js">
+<link rel="modulepreload" href="src/render/weapons/zipBomb.js">
 <link rel="modulepreload" href="src/ui/transitions.js">
 <link rel="modulepreload" href="src/ui/introVideo.js">
-<link rel="modulepreload" href="src/ui/lavaBackdrop.js">
 <link rel="modulepreload" href="src/ui/sprites/stage.js">
 <link rel="modulepreload" href="src/audio/melQueue.js">
 <link rel="modulepreload" href="src/ui/portraits.js">
@@ -134,6 +150,8 @@
 <link rel="modulepreload" href="src/net/peerTransport.js">
 <link rel="modulepreload" href="src/net/hostSession.js">
 <link rel="modulepreload" href="src/net/guestSession.js">
+<link rel="modulepreload" href="packs/motherboard/pack.js">
+<link rel="modulepreload" href="packs/slagCircuit/pack.js">
 <link rel="modulepreload" href="src/combat/weapons/registry.js">
 <link rel="modulepreload" href="src/combat/weapons/arc.js">
 <link rel="modulepreload" href="src/combat/weapons/saw.js">
@@ -150,6 +168,9 @@
 <link rel="modulepreload" href="src/combat/weapons/railgun.js">
 <link rel="modulepreload" href="src/combat/weapons/mortar.js">
 <link rel="modulepreload" href="src/combat/weapons/empPulse.js">
+<link rel="modulepreload" href="src/combat/weapons/virusMine.js">
+<link rel="modulepreload" href="src/combat/weapons/firewall.js">
+<link rel="modulepreload" href="src/combat/weapons/zipBomb.js">
 <link rel="modulepreload" href="src/render/voxel/builder.js">
 <link rel="modulepreload" href="src/cars/damage/grinder.js">
 <link rel="modulepreload" href="src/cars/damage/widowmaker.js">
@@ -168,11 +189,24 @@
 <link rel="modulepreload" href="src/cars/damage/slaghog.js">
 <link rel="modulepreload" href="src/cars/damage/built.js">
 <link rel="modulepreload" href="src/combat/balance.js">
+<link rel="modulepreload" href="src/combat/weapons/area.js">
 <link rel="modulepreload" href="src/ui/sprites/index.js">
 <link rel="modulepreload" href="src/ui/sprites/sprite.js">
+<link rel="modulepreload" href="src/ui/charliePortrait.js">
 <link rel="modulepreload" href="src/net/snapshot.js">
 <link rel="modulepreload" href="src/net/predict.js">
-<link rel="modulepreload" href="src/combat/weapons/area.js">
+<link rel="modulepreload" href="packs/motherboard/courses/siliconSpeedway.js">
+<link rel="modulepreload" href="packs/motherboard/courses/solderSwamp.js">
+<link rel="modulepreload" href="packs/motherboard/courses/overclockAlley.js">
+<link rel="modulepreload" href="packs/motherboard/courses/mainframe.js">
+<link rel="modulepreload" href="packs/motherboard/boss/boss.js">
+<link rel="modulepreload" href="packs/motherboard/theme/theme.js">
+<link rel="modulepreload" href="packs/slagCircuit/courses/slagPit.js">
+<link rel="modulepreload" href="packs/slagCircuit/courses/cinderSwitchback.js">
+<link rel="modulepreload" href="packs/slagCircuit/courses/magmaMile.js">
+<link rel="modulepreload" href="packs/slagCircuit/courses/crucible.js">
+<link rel="modulepreload" href="packs/slagCircuit/boss/boss.js">
+<link rel="modulepreload" href="packs/slagCircuit/theme/theme.js">
 <link rel="modulepreload" href="src/cars/damage/edits.js">
 <link rel="modulepreload" href="src/ui/sprites/vinnie.js">
 <link rel="modulepreload" href="src/ui/sprites/dolly.js">
@@ -183,6 +217,14 @@
 <link rel="modulepreload" href="src/ui/sprites/count.js">
 <link rel="modulepreload" href="src/ui/sprites/sprocket.js">
 <link rel="modulepreload" href="src/ui/sprites/kingCinder.js">
+<link rel="modulepreload" href="src/kit/api.js">
+<link rel="modulepreload" href="packs/motherboard/theme/landmarks.js">
+<link rel="modulepreload" href="packs/motherboard/theme/bigScreen.js">
+<link rel="modulepreload" href="packs/motherboard/theme/models.js">
+<link rel="modulepreload" href="packs/motherboard/theme/draw.js">
+<link rel="modulepreload" href="packs/motherboard/theme/props.js">
+<link rel="modulepreload" href="packs/slagCircuit/theme/props.js">
+<link rel="modulepreload" href="packs/slagCircuit/theme/backdrop.js">
 <link rel="modulepreload" href="src/ui/sprites/kit-c.js">
 <link rel="modulepreload" href="src/ui/sprites/kit-b.js">
 </head>

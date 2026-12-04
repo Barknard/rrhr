@@ -13,10 +13,14 @@ import { afterburner } from './afterburner.js';
 import { demoDerrick } from './demoDerrick.js';
 import { whirlybird } from './whirlybird.js';
 import { slaghog } from './slaghog.js';
+import { overclock } from './overclock.js'; // Series 2 (placeholder art)
+import { floppy } from './floppy.js'; // Series 2 (placeholder art)
+import { dialUp } from './dialUp.js'; // Series 2 (placeholder art)
 
 // Every vehicle's rig, keyed by car key (see carStats.js), plus the series boss's ride (see series/bosses.js).
 export const RIGS = {
   grinder, widowmaker, boneshaker, hellwheel, skimmer, nullHalo, hogHitch,
   stomper, gravedigger, rattler, lastRide, afterburner, demoDerrick, whirlybird,
   slaghog,
+  overclock, floppy, dialUp, // Series 2: Charlie's ride and the two Series 2 cars (src/series/seriesCars.js)
 };

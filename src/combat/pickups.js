@@ -3,6 +3,8 @@ import { touching } from '../physics/collide.js';
 import { WEAPONS, WEAPON_LIST } from './weapons/index.js';
 import { reachesCrate } from './weapons/common.js';
 import { BALANCE } from './balance.js';
+import { TRACKS, SERIES } from '../track/tracks.js';
+import { toyOpen } from '../series/toys.js';
 
 export const CRATE_RESPAWN = 8;     // s
 export const BOMB_FUSE = 4;         // s
@@ -26,6 +28,10 @@ export function crateTable(keys = WEAPON_LIST.filter(w => w.crate > 0).map(w => 
   return { keys: [...keys], cum, total };
 }
 const DEFAULT_TABLE = crateTable();
+
+// Series toys (series/toys.js): a weapon marked with a series is in the crates only on that series' courses.
+const seriesOfTrack = def => SERIES.find(d => d.tracks.some(k => TRACKS[k] === def))?.key ?? null;
+export const crateKeysFor = def => WEAPON_LIST.filter(w => w.crate > 0 && toyOpen(w.series, seriesOfTrack(def))).map(w => w.key);
 
 // u in [0, 1) -> a weapon, by weight (equal weights pick exactly as floor(u * n) would).
 function pickWeapon(u, table) {
@@ -67,7 +73,7 @@ export function setupPickups(race) {
     return [-1, 1].map(side => ({ s, x: p.x + nx * side * CRATE_SIDE, y: p.y + ny * side * CRATE_SIDE, z: p.h, active: true, timer: 0 }));
   });
   race.pads = (def.pads ?? []).map(s => { const p = track.pointAt(s); return { s, x: p.x, y: p.y, z: p.h, dir: p.dir }; });
-  race.crateTable = crateTable(race.crateWeapons);
+  race.crateTable = crateTable(race.crateWeapons ?? crateKeysFor(def));
 }
 
 function explodeBomb(race, car) {

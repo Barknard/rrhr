@@ -3,7 +3,7 @@ import { bakeRig, bakedRig, composeParts } from '../cars/rigs/rig.js';
 import { warm, hold, PRIO } from '../cars/rigs/baker.js';
 import { createCompositor } from '../render/voxel/compose.js';
 import { createAnim, stepAnim } from '../cars/anim.js';
-import { bakePortrait } from './portraits.js';
+import { bakePortrait, halfPortrait } from './portraits.js';
 
 // Browser-side art for the menus: vehicles on a turntable (from the HD rigs) and driver portraits, as canvases.
 // A vehicle whose rig hasn't been built yet returns null and the screen shows a placeholder.
@@ -24,6 +24,18 @@ export function portraitCanvas(key, frame) {
   return portraitCache.get(id);
 }
 export const hasPortrait = (key, frame) => portraitCache.has(`${key}:${frame}`);
+// The small cards (the driver strip, the VS cards) fit a portrait up to THUMB_MAX px tall, as every roster driver's and
+// King Cinder's (60) are. A taller one (Charlie's bust, 98, baked big for his transmission's head shot) is shown at half
+// size there, so it sits inside its card like the others. Same model, same angle: only the size differs.
+export const THUMB_MAX = 64;
+const thumbCache = new Map();
+export function thumbCanvas(key, frame) {
+  const p = portraitCanvas(key, frame);
+  if (p.canvas.height <= THUMB_MAX) return p;
+  const id = `${key}:${frame}`;
+  if (!thumbCache.has(id)) { const f = bakePortrait(key, frame), h = halfPortrait(f.px, f.w, f.h); thumbCache.set(id, { canvas: toCanvas(h.px, h.w, h.h), ox: f.ox / 2, oy: f.oy / 2 }); }
+  return thumbCache.get(id);
+}
 
 // The portraits a race can show, built while it loads (main.js startScene, behind the loading card) so no race frame
 // builds one: list = [[key, frame], ...]. One per task, so the card keeps moving. One that cannot be built is left for

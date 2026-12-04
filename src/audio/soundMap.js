@@ -71,8 +71,19 @@ export function enginePitch(speed, maxSpeed) {
 const slug = s => String(s).toLowerCase().replace(/['’]/g, '').replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 // Music file name (assets/music/<name>.mp3): the menu tune everywhere but a race.
+// Series 2 has no music yet, so each Motherboard course plays its Series 1 twin. Delete a line here when that course's
+// own mp3 lands in assets/music (the README lists the names to use).
+export const MUSIC_STAND_IN = {
+  race_silicon_speedway: 'race_slag_pit_speedway',
+  race_solder_swamp: 'race_cinder_switchback',
+  race_overclock_alley: 'race_magma_mile',
+  race_charlies_mainframe: 'race_king_cinders_crucible',
+};
+
 export function musicFor(mode, trackName) {
-  return mode === 'race' && trackName ? 'race_' + slug(trackName) : 'menu';
+  if (!(mode === 'race' && trackName)) return 'menu';
+  const id = 'race_' + slug(trackName);
+  return MUSIC_STAND_IN[id] ?? id;
 }
 
 // Every id soundsForEvents can return, plus the lava bed and the wall grind: preloaded at race load (a sound's first

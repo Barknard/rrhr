@@ -2,7 +2,10 @@ import { hash } from '../core/iso.js';
 
 // The road is every point within halfWidth of the centerline polyline, so its edges are
 // smooth lines and round outer corners. Tiles exist only for drawing the scenery.
+// track.sea: the course's open fields off the road, [x0, y0, x1, y1) tile rects, drawn as its theme's sea (the course
+// field `sea`; Series 1's and 2's data call it `lava`, read as the same thing).
 export function buildTrack(def) {
+  const sea = def.sea ?? def.lava ?? [];
   const pts = def.points, n = pts.length;
   const halfWidth = def.width / 2;
   const segs = [];
@@ -91,7 +94,7 @@ export function buildTrack(def) {
       const c = project(x + 0.5, y + 0.5);
       let tile;
       if (c.dist <= halfWidth + 0.72) tile = { type: inPit(c.seg, c.t) && c.dist <= halfWidth ? 'pit' : 'road', h: Math.round(c.h / 2) * 2 };
-      else if (def.lava.some(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1)) tile = { type: 'lava', h: 0 };
+      else if (sea.some(([x0, y0, x1, y1]) => x >= x0 && x < x1 && y >= y0 && y < y1)) tile = { type: 'sea', h: 0 };
       else if (c.dist > halfWidth + 2 && hash(x, y, def.seed) < 0.12) tile = { type: 'rock', h: 16 + Math.floor(hash(x, y, def.seed + 2) * 3) * 7 };
       else tile = { type: 'ground', h: 0 };
       tiles[x].push(tile);
@@ -99,5 +102,5 @@ export function buildTrack(def) {
   }
   const tileAt = (gx, gy) => tiles[Math.floor(gx)]?.[Math.floor(gy)] ?? null;
 
-  return { def, size, halfWidth, tiles, segs, segGrid, length, project, pointAt, tileAt, surfaceAt, groundAt, isDrivable, inPit };
+  return { def, size, halfWidth, sea, tiles, segs, segGrid, length, project, pointAt, tileAt, surfaceAt, groundAt, isDrivable, inPit };
 }

@@ -25,6 +25,8 @@ export const tint = (name, a) => {
   return rgba(...INK[name], a);
 };
 
+// Series 2: the colour bars of Computer Chip Charlie's Commercial Break (render/hud.js)
+export const TV_BARS = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
 export const COLOR = {
   // text
   text: '#e8e2ea', white: '#fff', muted: '#a99fb8', hint: '#8a8094', dim: '#6a6070', shadow: '#000', outline: '#1a0608',

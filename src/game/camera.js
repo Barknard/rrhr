@@ -63,7 +63,7 @@ const wrapS = (s, L) => ((s % L) + L) % L;
 const gap = (a, b, L) => { const d = wrapS(b - a, L); return d > L / 2 ? d - L : d; }; // signed, the short way round
 
 // [{ s, kind }]: the landmarks the tour glides over, in track order from the car on the grid. Ranked jump (each
-// pit), the highest deck, the tightest bend, the biggest lava field, launch pads; one that would share a glide with
+// pit), the highest deck, the tightest bend, the biggest sea field, launch pads; one that would share a glide with
 // a better one is dropped, and so is anything on the start straight, which the countdown sweep shows anyway.
 export function tourStops(track, car) {
   const { segs, length: L, def } = track, n = segs.length;
@@ -91,9 +91,9 @@ export function tourStops(track, car) {
     if (sum > 0 && (!bend || sum > bend.sum)) bend = { sum, s: wrapS(segs[i].s0 + at / sum, L) };
   }
   if (bend) found.push({ s: bend.s, kind: 'bend' });
-  // the lava: the stretch of road nearest the middle of the biggest field
-  const lava = [...(def.lava ?? [])].sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]))[0];
-  if (lava) found.push({ s: track.project((lava[0] + lava[2]) / 2, (lava[1] + lava[3]) / 2).s, kind: 'lava' });
+  // the sea: the stretch of road nearest the middle of the biggest open field (track.sea, buildTrack.js)
+  const sea = [...(track.sea ?? [])].sort((a, b) => (b[2] - b[0]) * (b[3] - b[1]) - (a[2] - a[0]) * (a[3] - a[1]))[0];
+  if (sea) found.push({ s: track.project((sea[0] + sea[2]) / 2, (sea[1] + sea[3]) / 2).s, kind: 'sea' });
   for (const s of def.pads ?? []) found.push({ s: wrapS(s, L), kind: 'pad' });
 
   const from = track.project(car.x, car.y).s, ahead = s => wrapS(s - from, L);

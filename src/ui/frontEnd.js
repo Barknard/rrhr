@@ -1,11 +1,11 @@
-import { createScreens, input, tick, typeChar, backspace, pointer, enterSeriesScreen, enterStore, padInput, DEFAULT_SETTINGS } from './screens.js';
+import { createScreens, input, tick, typeChar, backspace, pointer, enterSeriesScreen, enterStore, padInput, pickedSeries, DEFAULT_SETTINGS } from './screens.js';
 import { createHitRegions, toCanvas } from './hitRegions.js';
 import { createTransitioner, transitionFor } from './transitions.js';
 import { loadUnlocks } from '../series/series.js';
 import { drawScreen, drawCaption } from './drawScreens.js';
 import { loadIntroSettings, createIntroPlayer, shouldPlay, markPlayed, createGateVideo } from './introVideo.js';
-import { createLavaBackdrop } from './lavaBackdrop.js';
-import { createShowcase, portraitCanvas, toCanvas as pixelCanvas } from './showcase.js';
+import { backdropOf } from '../kit/packs.js';
+import { createShowcase, portraitCanvas, thumbCanvas, toCanvas as pixelCanvas } from './showcase.js';
 import { createSpriteStage } from './sprites/stage.js';
 import { createAnnouncer } from '../audio/announcer.js';
 import { createMelQueue } from '../audio/melQueue.js';
@@ -27,7 +27,7 @@ const TYPING = new Set(['name', 'join']);
 const UI_SFX = ['ui_move', 'ui_select', 'ui_back', 'ui_buy', 'ui_broke'];
 const GATE_DRONE = 0.35; // gate_warning, quietly under the gate
 
-export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? null, onLeave = () => {}, audio = null, voice = null } = {}) {
+export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? null, onLeave = () => {}, audio = null, voice = null, preview = false } = {}) {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   let settings = { ...DEFAULT_SETTINGS };
@@ -35,14 +35,19 @@ export function createFrontEnd(canvas, { storage = globalThis.localStorage ?? nu
   const announcer = createAnnouncer({ storage });
   let savedName = '';
   try { savedName = storage?.getItem(NAME_KEY) ?? ''; } catch { /* no storage */ }
-  const s = createScreens({ settings, playerName: savedName, unlocks: loadUnlocks(storage) });
+  const s = createScreens({ settings, playerName: savedName, unlocks: loadUnlocks(storage), preview }); // preview: series/release.js
   const actions = [];
   audio?.preload(UI_SFX);
   audio?.setVolumes(busVolumes(s.settings));
   const hits = createHitRegions(), tr = createTransitioner();
   const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'); // reduced motion: the characters hold still
   const sprite = createSpriteStage({ makeCanvas: pixelCanvas, reducedMotion: () => !!still?.matches });
-  const assets = { lava: createLavaBackdrop(), showcase: createShowcase(), portrait: portraitCanvas, sprite, hits };
+  // The menus' backdrop is the one of the series picked on the title menu (its theme's; the first series' when it has
+  // none: pick 2a, 2026-12-01), each made the first time it shows. (The screens still call it assets.lava.)
+  const backdrops = new Map(), backdropFor = make => backdrops.get(make) ?? backdrops.set(make, make()).get(make);
+  backdropFor(backdropOf(null)); // the first series' backdrop, ready from the start
+  const backdrop = { draw: (c, t, dim) => backdropFor(backdropOf(pickedSeries(s).key)).draw(c, t, dim) };
+  const assets = { lava: backdrop, showcase: createShowcase(), portrait: portraitCanvas, thumb: thumbCanvas, sprite, hits };
   // The outgoing frame for a transition: copied off the canvas before the new screen draws over it.
   const snap = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
   const snapCtx = snap.getContext('2d');

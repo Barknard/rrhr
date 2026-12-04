@@ -1,0 +1,1224 @@
+[
+ {
+  "id": "cc01",
+  "text": "Live fae the Mainframe, it's the Charlie Show! Tonight's guest: some sad wee prick that's aboot tae get cancelled.",
+  "file": "audio/boss/charlie/cc01.mp3",
+  "seconds": 7.73,
+  "stale": true
+ },
+ {
+  "id": "cc02",
+  "text": "Ratings check. Your crash: eleven million viewers. Your win: zero. Dae the fuckin' maths, ya fud.",
+  "file": "audio/boss/charlie/cc02.mp3",
+  "seconds": 7.5,
+  "stale": true
+ },
+ {
+  "id": "cc03",
+  "text": "Right, audience, here's yer cue card. When this numpty hits the wall, ye clap. Loud, ya cunts.",
+  "file": "audio/boss/charlie/cc03.mp3",
+  "seconds": 5.9,
+  "stale": true
+ },
+ {
+  "id": "cc04",
+  "text": "Aww, a rematch. How sweet. Sorry, pal, yer show got binned efter the pilot, ya absolute jobby.",
+  "file": "audio/boss/charlie/cc04.mp3",
+  "seconds": 6.45,
+  "stale": true
+ },
+ {
+  "id": "cc05",
+  "text": "Comin' up efter the break: wan dick, four laps, an' the dearest fuckin' funeral in telly history.",
+  "file": "audio/boss/charlie/cc05.mp3",
+  "seconds": 6.79,
+  "stale": true
+ },
+ {
+  "id": "cc06",
+  "text": "CUT! Cut the feed! Naw, I'm kiddin'. Keep rollin'. I want every fuckin' second o' this.",
+  "file": "audio/boss/charlie/cc06.mp3",
+  "seconds": 7.5,
+  "stale": true
+ },
+ {
+  "id": "cc07",
+  "text": "Yer career's got less signal than a telly in a lead box, ya static-faced fanny.",
+  "file": "audio/boss/charlie/cc07.mp3",
+  "seconds": 6.06,
+  "stale": true
+ },
+ {
+  "id": "cc08",
+  "text": "We'll be right back efter these messages... fae yer next o' kin, ya bawbag.",
+  "file": "audio/boss/charlie/cc08.mp3",
+  "seconds": 4.15,
+  "stale": true
+ },
+ {
+  "id": "cc09",
+  "text": "Spin the big wheel, ya cunts! Tonight's prize: a smokin' crater wi' this loser's name on it!",
+  "file": "audio/boss/charlie/cc09.mp3",
+  "seconds": 6.22,
+  "stale": true
+ },
+ {
+  "id": "cc10",
+  "text": "Another season, another naebody. The writers are pure phonin' it in. Drive, ya fuckin' extra.",
+  "file": "audio/boss/charlie/cc10.mp3",
+  "seconds": 8.23,
+  "stale": true
+ },
+ {
+  "id": "tx_intro1_vinnie",
+  "line": "intro1",
+  "driver": "vinnie",
+  "text": "Fuck all o' ye, ya cunts! Welcome back tae the show! Tonight we've got four races an' wan sad wee prick called Vinnie that cannae fuckin' drive. Ye drive like yer maw, ya useless fanny, an' she's been deid ten year!",
+  "file": "audio/boss/charlie/tx_intro1_vinnie.mp3",
+  "seconds": 9.98,
+  "stale": true
+ },
+ {
+  "id": "tx_intro1_dolly",
+  "line": "intro1",
+  "driver": "dolly",
+  "text": "Fuck all o' ye, ya cunts! Welcome back tae the show! Tonight we've got four races an' wan sad wee prick called Dolly that cannae fuckin' drive. Ye drive like yer maw, ya useless fanny, an' she's been deid ten year!",
+  "file": "audio/boss/charlie/tx_intro1_dolly.mp3",
+  "seconds": 9.82,
+  "stale": true
+ },
+ {
+  "id": "tx_intro1_professor",
+  "line": "intro1",
+  "driver": "professor",
+  "text": "Fuck all o' ye, ya cunts! Welcome back tae the show! Tonight we've got four races an' wan sad wee prick called The Professor that cannae fuckin' drive. Ye drive like yer maw, ya useless fanny, an' she's been deid ten year!",
+  "file": "audio/boss/charlie/tx_intro1_professor.mp3",
+  "seconds": 10.63,
+  "stale": true
+ },
+ {
+  "id": "tx_intro1_mama",
+  "line": "intro1",
+  "driver": "mama",
+  "text": "Fuck all o' ye, ya cunts! Welcome back tae the show! Tonight we've got four races an' wan sad wee prick called Mama that cannae fuckin' drive. Ye drive like yer maw, ya useless fanny, an' she's been deid ten year!",
+  "file": "audio/boss/charlie/tx_intro1_mama.mp3",
+  "seconds": 10.21,
+  "stale": true
+ },
+ {
+  "id": "tx_intro1_juice",
+  "line": "intro1",
+  "driver": "juice",
+  "text": "Fuck all o' ye, ya cunts! Welcome back tae the show! Tonight we've got four races an' wan sad wee prick called Juice that cannae fuckin' drive. Ye drive like yer maw, ya useless fanny, an' she's been deid ten year!",
+  "file": "audio/boss/charlie/tx_intro1_juice.mp3",
+  "seconds": 9.82,
+  "stale": true
+ },
+ {
+  "id": "tx_intro1_voltage",
+  "line": "intro1",
+  "driver": "voltage",
+  "text": "Fuck all o' ye, ya cunts! Welcome back tae the show! Tonight we've got four races an' wan sad wee prick called Voltage that cannae fuckin' drive. Ye drive like yer maw, ya useless fanny, an' she's been deid ten year!",
+  "file": "audio/boss/charlie/tx_intro1_voltage.mp3",
+  "seconds": 10.06,
+  "stale": true
+ },
+ {
+  "id": "tx_intro1_count",
+  "line": "intro1",
+  "driver": "count",
+  "text": "Fuck all o' ye, ya cunts! Welcome back tae the show! Tonight we've got four races an' wan sad wee prick called The Count that cannae fuckin' drive. Ye drive like yer maw, ya useless fanny, an' she's been deid ten year!",
+  "file": "audio/boss/charlie/tx_intro1_count.mp3",
+  "seconds": 9.98,
+  "stale": true
+ },
+ {
+  "id": "tx_intro1_sprocket",
+  "line": "intro1",
+  "driver": "sprocket",
+  "text": "Fuck all o' ye, ya cunts! Welcome back tae the show! Tonight we've got four races an' wan sad wee prick called Sprocket that cannae fuckin' drive. Ye drive like yer maw, ya useless fanny, an' she's been deid ten year!",
+  "file": "audio/boss/charlie/tx_intro1_sprocket.mp3",
+  "seconds": 10.48,
+  "stale": true
+ },
+ {
+  "id": "tx_intro2_vinnie",
+  "line": "intro2",
+  "driver": "vinnie",
+  "text": "Vinnie! Ye beat that roastit lava bawbag? Gie's peace. Oot here I don't melt losers, I batter the fuck oot them in high definition an' flog the replay tae their maws, ya jammy wee shitebag.",
+  "file": "audio/boss/charlie/tx_intro2_vinnie.mp3",
+  "seconds": 12.15,
+  "stale": true
+ },
+ {
+  "id": "tx_intro2_dolly",
+  "line": "intro2",
+  "driver": "dolly",
+  "text": "Dolly! Ye beat that roastit lava bawbag? Gie's peace. Oot here I don't melt losers, I batter the fuck oot them in high definition an' flog the replay tae their maws, ya jammy wee shitebag.",
+  "file": "audio/boss/charlie/tx_intro2_dolly.mp3",
+  "seconds": 12.7,
+  "stale": true
+ },
+ {
+  "id": "tx_intro2_professor",
+  "line": "intro2",
+  "driver": "professor",
+  "text": "The Professor! Ye beat that roastit lava bawbag? Gie's peace. Oot here I don't melt losers, I batter the fuck oot them in high definition an' flog the replay tae their maws, ya jammy wee shitebag.",
+  "file": "audio/boss/charlie/tx_intro2_professor.mp3",
+  "seconds": 12.77,
+  "stale": true
+ },
+ {
+  "id": "tx_intro2_mama",
+  "line": "intro2",
+  "driver": "mama",
+  "text": "Mama! Ye beat that roastit lava bawbag? Gie's peace. Oot here I don't melt losers, I batter the fuck oot them in high definition an' flog the replay tae their maws, ya jammy wee shitebag.",
+  "file": "audio/boss/charlie/tx_intro2_mama.mp3",
+  "seconds": 12.15,
+  "stale": true
+ },
+ {
+  "id": "tx_intro2_juice",
+  "line": "intro2",
+  "driver": "juice",
+  "text": "Juice! Ye beat that roastit lava bawbag? Gie's peace. Oot here I don't melt losers, I batter the fuck oot them in high definition an' flog the replay tae their maws, ya jammy wee shitebag.",
+  "file": "audio/boss/charlie/tx_intro2_juice.mp3",
+  "seconds": 12.38,
+  "stale": true
+ },
+ {
+  "id": "tx_intro2_voltage",
+  "line": "intro2",
+  "driver": "voltage",
+  "text": "Voltage! Ye beat that roastit lava bawbag? Gie's peace. Oot here I don't melt losers, I batter the fuck oot them in high definition an' flog the replay tae their maws, ya jammy wee shitebag.",
+  "file": "audio/boss/charlie/tx_intro2_voltage.mp3",
+  "seconds": 12.46,
+  "stale": true
+ },
+ {
+  "id": "tx_intro2_count",
+  "line": "intro2",
+  "driver": "count",
+  "text": "The Count! Ye beat that roastit lava bawbag? Gie's peace. Oot here I don't melt losers, I batter the fuck oot them in high definition an' flog the replay tae their maws, ya jammy wee shitebag.",
+  "file": "audio/boss/charlie/tx_intro2_count.mp3",
+  "seconds": 12.46,
+  "stale": true
+ },
+ {
+  "id": "tx_intro2_sprocket",
+  "line": "intro2",
+  "driver": "sprocket",
+  "text": "Sprocket! Ye beat that roastit lava bawbag? Gie's peace. Oot here I don't melt losers, I batter the fuck oot them in high definition an' flog the replay tae their maws, ya jammy wee shitebag.",
+  "file": "audio/boss/charlie/tx_intro2_sprocket.mp3",
+  "seconds": 12.85,
+  "stale": true
+ },
+ {
+  "id": "tx_intro3_vinnie",
+  "line": "intro3",
+  "driver": "vinnie",
+  "text": "Don't you touch that dial, Vinnie. Every track on this board is ma channel, an' you're the shite two in the mornin' infomercial naebody's steamin' enough tae sit through, ya slaverin' fud.",
+  "file": "audio/boss/charlie/tx_intro3_vinnie.mp3",
+  "seconds": 10.21,
+  "stale": true
+ },
+ {
+  "id": "tx_intro3_dolly",
+  "line": "intro3",
+  "driver": "dolly",
+  "text": "Don't you touch that dial, Dolly. Every track on this board is ma channel, an' you're the shite two in the mornin' infomercial naebody's steamin' enough tae sit through, ya slaverin' fud.",
+  "file": "audio/boss/charlie/tx_intro3_dolly.mp3",
+  "seconds": 10.14,
+  "stale": true
+ },
+ {
+  "id": "tx_intro3_professor",
+  "line": "intro3",
+  "driver": "professor",
+  "text": "Don't you touch that dial, The Professor. Every track on this board is ma channel, an' you're the shite two in the mornin' infomercial naebody's steamin' enough tae sit through, ya slaverin' fud.",
+  "file": "audio/boss/charlie/tx_intro3_professor.mp3",
+  "seconds": 10.63,
+  "stale": true
+ },
+ {
+  "id": "tx_intro3_mama",
+  "line": "intro3",
+  "driver": "mama",
+  "text": "Don't you touch that dial, Mama. Every track on this board is ma channel, an' you're the shite two in the mornin' infomercial naebody's steamin' enough tae sit through, ya slaverin' fud.",
+  "file": "audio/boss/charlie/tx_intro3_mama.mp3",
+  "seconds": 10.14,
+  "stale": true
+ },
+ {
+  "id": "tx_intro3_juice",
+  "line": "intro3",
+  "driver": "juice",
+  "text": "Don't you touch that dial, Juice. Every track on this board is ma channel, an' you're the shite two in the mornin' infomercial naebody's steamin' enough tae sit through, ya slaverin' fud.",
+  "file": "audio/boss/charlie/tx_intro3_juice.mp3",
+  "seconds": 10.48,
+  "stale": true
+ },
+ {
+  "id": "tx_intro3_voltage",
+  "line": "intro3",
+  "driver": "voltage",
+  "text": "Don't you touch that dial, Voltage. Every track on this board is ma channel, an' you're the shite two in the mornin' infomercial naebody's steamin' enough tae sit through, ya slaverin' fud.",
+  "file": "audio/boss/charlie/tx_intro3_voltage.mp3",
+  "seconds": 10.48,
+  "stale": true
+ },
+ {
+  "id": "tx_intro3_count",
+  "line": "intro3",
+  "driver": "count",
+  "text": "Don't you touch that dial, The Count. Every track on this board is ma channel, an' you're the shite two in the mornin' infomercial naebody's steamin' enough tae sit through, ya slaverin' fud.",
+  "file": "audio/boss/charlie/tx_intro3_count.mp3",
+  "seconds": 10.14,
+  "stale": true
+ },
+ {
+  "id": "tx_intro3_sprocket",
+  "line": "intro3",
+  "driver": "sprocket",
+  "text": "Don't you touch that dial, Sprocket. Every track on this board is ma channel, an' you're the shite two in the mornin' infomercial naebody's steamin' enough tae sit through, ya slaverin' fud.",
+  "file": "audio/boss/charlie/tx_intro3_sprocket.mp3",
+  "seconds": 10.48,
+  "stale": true
+ },
+ {
+  "id": "tx_intro4_vinnie",
+  "line": "intro4",
+  "driver": "vinnie",
+  "text": "Welcome back tae... the weather. Pishin' doon, wi' a hunner percent chance o' yer coupon meetin' a wall at ninety. Back tae Vinnie, the thickest cunt that ever sat ahint a steerin' wheel!",
+  "file": "audio/boss/charlie/tx_intro4_vinnie.mp3",
+  "seconds": 10.87,
+  "stale": true
+ },
+ {
+  "id": "tx_intro4_dolly",
+  "line": "intro4",
+  "driver": "dolly",
+  "text": "Welcome back tae... the weather. Pishin' doon, wi' a hunner percent chance o' yer coupon meetin' a wall at ninety. Back tae Dolly, the thickest cunt that ever sat ahint a steerin' wheel!",
+  "file": "audio/boss/charlie/tx_intro4_dolly.mp3",
+  "seconds": 11.1,
+  "stale": true
+ },
+ {
+  "id": "tx_intro4_professor",
+  "line": "intro4",
+  "driver": "professor",
+  "text": "Welcome back tae... the weather. Pishin' doon, wi' a hunner percent chance o' yer coupon meetin' a wall at ninety. Back tae The Professor, the thickest cunt that ever sat ahint a steerin' wheel!",
+  "file": "audio/boss/charlie/tx_intro4_professor.mp3",
+  "seconds": 11.34,
+  "stale": true
+ },
+ {
+  "id": "tx_intro4_mama",
+  "line": "intro4",
+  "driver": "mama",
+  "text": "Welcome back tae... the weather. Pishin' doon, wi' a hunner percent chance o' yer coupon meetin' a wall at ninety. Back tae Mama, the thickest cunt that ever sat ahint a steerin' wheel!",
+  "file": "audio/boss/charlie/tx_intro4_mama.mp3",
+  "seconds": 11.02,
+  "stale": true
+ },
+ {
+  "id": "tx_intro4_juice",
+  "line": "intro4",
+  "driver": "juice",
+  "text": "Welcome back tae... the weather. Pishin' doon, wi' a hunner percent chance o' yer coupon meetin' a wall at ninety. Back tae Juice, the thickest cunt that ever sat ahint a steerin' wheel!",
+  "file": "audio/boss/charlie/tx_intro4_juice.mp3",
+  "seconds": 10.95,
+  "stale": true
+ },
+ {
+  "id": "tx_intro4_voltage",
+  "line": "intro4",
+  "driver": "voltage",
+  "text": "Welcome back tae... the weather. Pishin' doon, wi' a hunner percent chance o' yer coupon meetin' a wall at ninety. Back tae Voltage, the thickest cunt that ever sat ahint a steerin' wheel!",
+  "file": "audio/boss/charlie/tx_intro4_voltage.mp3",
+  "seconds": 11.26,
+  "stale": true
+ },
+ {
+  "id": "tx_intro4_count",
+  "line": "intro4",
+  "driver": "count",
+  "text": "Welcome back tae... the weather. Pishin' doon, wi' a hunner percent chance o' yer coupon meetin' a wall at ninety. Back tae The Count, the thickest cunt that ever sat ahint a steerin' wheel!",
+  "file": "audio/boss/charlie/tx_intro4_count.mp3",
+  "seconds": 11.26,
+  "stale": true
+ },
+ {
+  "id": "tx_intro4_sprocket",
+  "line": "intro4",
+  "driver": "sprocket",
+  "text": "Welcome back tae... the weather. Pishin' doon, wi' a hunner percent chance o' yer coupon meetin' a wall at ninety. Back tae Sprocket, the thickest cunt that ever sat ahint a steerin' wheel!",
+  "file": "audio/boss/charlie/tx_intro4_sprocket.mp3",
+  "seconds": 11.1,
+  "stale": true
+ },
+ {
+  "id": "tx_intro5_vinnie",
+  "line": "intro5",
+  "driver": "vinnie",
+  "text": "Ratings are through the fuckin' roof, Vinnie! Every crash is a hit, so dae us aw a favour an' blow up on camera, ya walkin' midden o' scrap metal shite.",
+  "file": "audio/boss/charlie/tx_intro5_vinnie.mp3",
+  "seconds": 8.62,
+  "stale": true
+ },
+ {
+  "id": "tx_intro5_dolly",
+  "line": "intro5",
+  "driver": "dolly",
+  "text": "Ratings are through the fuckin' roof, Dolly! Every crash is a hit, so dae us aw a favour an' blow up on camera, ya walkin' midden o' scrap metal shite.",
+  "file": "audio/boss/charlie/tx_intro5_dolly.mp3",
+  "seconds": 8.54,
+  "stale": true
+ },
+ {
+  "id": "tx_intro5_professor",
+  "line": "intro5",
+  "driver": "professor",
+  "text": "Ratings are through the fuckin' roof, The Professor! Every crash is a hit, so dae us aw a favour an' blow up on camera, ya walkin' midden o' scrap metal shite.",
+  "file": "audio/boss/charlie/tx_intro5_professor.mp3",
+  "seconds": 9.35,
+  "stale": true
+ },
+ {
+  "id": "tx_intro5_mama",
+  "line": "intro5",
+  "driver": "mama",
+  "text": "Ratings are through the fuckin' roof, Mama! Every crash is a hit, so dae us aw a favour an' blow up on camera, ya walkin' midden o' scrap metal shite.",
+  "file": "audio/boss/charlie/tx_intro5_mama.mp3",
+  "seconds": 8.86,
+  "stale": true
+ },
+ {
+  "id": "tx_intro5_juice",
+  "line": "intro5",
+  "driver": "juice",
+  "text": "Ratings are through the fuckin' roof, Juice! Every crash is a hit, so dae us aw a favour an' blow up on camera, ya walkin' midden o' scrap metal shite.",
+  "file": "audio/boss/charlie/tx_intro5_juice.mp3",
+  "seconds": 9.01,
+  "stale": true
+ },
+ {
+  "id": "tx_intro5_voltage",
+  "line": "intro5",
+  "driver": "voltage",
+  "text": "Ratings are through the fuckin' roof, Voltage! Every crash is a hit, so dae us aw a favour an' blow up on camera, ya walkin' midden o' scrap metal shite.",
+  "file": "audio/boss/charlie/tx_intro5_voltage.mp3",
+  "seconds": 9.27,
+  "stale": true
+ },
+ {
+  "id": "tx_intro5_count",
+  "line": "intro5",
+  "driver": "count",
+  "text": "Ratings are through the fuckin' roof, The Count! Every crash is a hit, so dae us aw a favour an' blow up on camera, ya walkin' midden o' scrap metal shite.",
+  "file": "audio/boss/charlie/tx_intro5_count.mp3",
+  "seconds": 9.27,
+  "stale": true
+ },
+ {
+  "id": "tx_intro5_sprocket",
+  "line": "intro5",
+  "driver": "sprocket",
+  "text": "Ratings are through the fuckin' roof, Sprocket! Every crash is a hit, so dae us aw a favour an' blow up on camera, ya walkin' midden o' scrap metal shite.",
+  "file": "audio/boss/charlie/tx_intro5_sprocket.mp3",
+  "seconds": 8.7,
+  "stale": true
+ },
+ {
+  "id": "tx_intro6_vinnie",
+  "line": "intro6",
+  "driver": "vinnie",
+  "text": "Four races, Vinnie. Three tae warm up the crowd. Wan tae scrape whit's left o' ye aff ma board wi' a fuckin' fish slice.",
+  "file": "audio/boss/charlie/tx_intro6_vinnie.mp3",
+  "seconds": 7.03,
+  "stale": true
+ },
+ {
+  "id": "tx_intro6_dolly",
+  "line": "intro6",
+  "driver": "dolly",
+  "text": "Four races, Dolly. Three tae warm up the crowd. Wan tae scrape whit's left o' ye aff ma board wi' a fuckin' fish slice.",
+  "file": "audio/boss/charlie/tx_intro6_dolly.mp3",
+  "seconds": 7.5,
+  "stale": true
+ },
+ {
+  "id": "tx_intro6_professor",
+  "line": "intro6",
+  "driver": "professor",
+  "text": "Four races, The Professor. Three tae warm up the crowd. Wan tae scrape whit's left o' ye aff ma board wi' a fuckin' fish slice.",
+  "file": "audio/boss/charlie/tx_intro6_professor.mp3",
+  "seconds": 7.73,
+  "stale": true
+ },
+ {
+  "id": "tx_intro6_mama",
+  "line": "intro6",
+  "driver": "mama",
+  "text": "Four races, Mama. Three tae warm up the crowd. Wan tae scrape whit's left o' ye aff ma board wi' a fuckin' fish slice.",
+  "file": "audio/boss/charlie/tx_intro6_mama.mp3",
+  "seconds": 7.26,
+  "stale": true
+ },
+ {
+  "id": "tx_intro6_juice",
+  "line": "intro6",
+  "driver": "juice",
+  "text": "Four races, Juice. Three tae warm up the crowd. Wan tae scrape whit's left o' ye aff ma board wi' a fuckin' fish slice.",
+  "file": "audio/boss/charlie/tx_intro6_juice.mp3",
+  "seconds": 7.42,
+  "stale": true
+ },
+ {
+  "id": "tx_intro6_voltage",
+  "line": "intro6",
+  "driver": "voltage",
+  "text": "Four races, Voltage. Three tae warm up the crowd. Wan tae scrape whit's left o' ye aff ma board wi' a fuckin' fish slice.",
+  "file": "audio/boss/charlie/tx_intro6_voltage.mp3",
+  "seconds": 7.5,
+  "stale": true
+ },
+ {
+  "id": "tx_intro6_count",
+  "line": "intro6",
+  "driver": "count",
+  "text": "Four races, The Count. Three tae warm up the crowd. Wan tae scrape whit's left o' ye aff ma board wi' a fuckin' fish slice.",
+  "file": "audio/boss/charlie/tx_intro6_count.mp3",
+  "seconds": 7.58,
+  "stale": true
+ },
+ {
+  "id": "tx_intro6_sprocket",
+  "line": "intro6",
+  "driver": "sprocket",
+  "text": "Four races, Sprocket. Three tae warm up the crowd. Wan tae scrape whit's left o' ye aff ma board wi' a fuckin' fish slice.",
+  "file": "audio/boss/charlie/tx_intro6_sprocket.mp3",
+  "seconds": 7.34,
+  "stale": true
+ },
+ {
+  "id": "tx_intro7_vinnie",
+  "line": "intro7",
+  "driver": "vinnie",
+  "text": "I am Computer Chip Charlie, an' you, Vinnie, are a cancelled show, a deid pixel, a fuckin' roundin' error. Drive. Crash. Click.",
+  "file": "audio/boss/charlie/tx_intro7_vinnie.mp3",
+  "seconds": 10.14,
+  "stale": true
+ },
+ {
+  "id": "tx_intro7_dolly",
+  "line": "intro7",
+  "driver": "dolly",
+  "text": "I am Computer Chip Charlie, an' you, Dolly, are a cancelled show, a deid pixel, a fuckin' roundin' error. Drive. Crash. Click.",
+  "file": "audio/boss/charlie/tx_intro7_dolly.mp3",
+  "seconds": 10.29,
+  "stale": true
+ },
+ {
+  "id": "tx_intro7_professor",
+  "line": "intro7",
+  "driver": "professor",
+  "text": "I am Computer Chip Charlie, an' you, The Professor, are a cancelled show, a deid pixel, a fuckin' roundin' error. Drive. Crash. Click.",
+  "file": "audio/boss/charlie/tx_intro7_professor.mp3",
+  "seconds": 10.55,
+  "stale": true
+ },
+ {
+  "id": "tx_intro7_mama",
+  "line": "intro7",
+  "driver": "mama",
+  "text": "I am Computer Chip Charlie, an' you, Mama, are a cancelled show, a deid pixel, a fuckin' roundin' error. Drive. Crash. Click.",
+  "file": "audio/boss/charlie/tx_intro7_mama.mp3",
+  "seconds": 10.29,
+  "stale": true
+ },
+ {
+  "id": "tx_intro7_juice",
+  "line": "intro7",
+  "driver": "juice",
+  "text": "I am Computer Chip Charlie, an' you, Juice, are a cancelled show, a deid pixel, a fuckin' roundin' error. Drive. Crash. Click.",
+  "file": "audio/boss/charlie/tx_intro7_juice.mp3",
+  "seconds": 10.4,
+  "stale": true
+ },
+ {
+  "id": "tx_intro7_voltage",
+  "line": "intro7",
+  "driver": "voltage",
+  "text": "I am Computer Chip Charlie, an' you, Voltage, are a cancelled show, a deid pixel, a fuckin' roundin' error. Drive. Crash. Click.",
+  "file": "audio/boss/charlie/tx_intro7_voltage.mp3",
+  "seconds": 10.55,
+  "stale": true
+ },
+ {
+  "id": "tx_intro7_count",
+  "line": "intro7",
+  "driver": "count",
+  "text": "I am Computer Chip Charlie, an' you, The Count, are a cancelled show, a deid pixel, a fuckin' roundin' error. Drive. Crash. Click.",
+  "file": "audio/boss/charlie/tx_intro7_count.mp3",
+  "seconds": 10.29,
+  "stale": true
+ },
+ {
+  "id": "tx_intro7_sprocket",
+  "line": "intro7",
+  "driver": "sprocket",
+  "text": "I am Computer Chip Charlie, an' you, Sprocket, are a cancelled show, a deid pixel, a fuckin' roundin' error. Drive. Crash. Click.",
+  "file": "audio/boss/charlie/tx_intro7_sprocket.mp3",
+  "seconds": 10.63,
+  "stale": true
+ },
+ {
+  "id": "tx_intro8_vinnie",
+  "line": "intro8",
+  "driver": "vinnie",
+  "text": "Win ma show, Vinnie, an' ye get ma motor an' the keys tae the studio. Lose, ya useless sack o' shite, an' yer crash plays on a loop on ma channel forever, right next tae the fuckin' test card.",
+  "file": "audio/boss/charlie/tx_intro8_vinnie.mp3",
+  "seconds": 10.95,
+  "stale": true
+ },
+ {
+  "id": "tx_intro8_dolly",
+  "line": "intro8",
+  "driver": "dolly",
+  "text": "Win ma show, Dolly, an' ye get ma motor an' the keys tae the studio. Lose, ya useless sack o' shite, an' yer crash plays on a loop on ma channel forever, right next tae the fuckin' test card.",
+  "file": "audio/boss/charlie/tx_intro8_dolly.mp3",
+  "seconds": 11.34,
+  "stale": true
+ },
+ {
+  "id": "tx_intro8_professor",
+  "line": "intro8",
+  "driver": "professor",
+  "text": "Win ma show, The Professor, an' ye get ma motor an' the keys tae the studio. Lose, ya useless sack o' shite, an' yer crash plays on a loop on ma channel forever, right next tae the fuckin' test card.",
+  "file": "audio/boss/charlie/tx_intro8_professor.mp3",
+  "seconds": 11.91,
+  "stale": true
+ },
+ {
+  "id": "tx_intro8_mama",
+  "line": "intro8",
+  "driver": "mama",
+  "text": "Win ma show, Mama, an' ye get ma motor an' the keys tae the studio. Lose, ya useless sack o' shite, an' yer crash plays on a loop on ma channel forever, right next tae the fuckin' test card.",
+  "file": "audio/boss/charlie/tx_intro8_mama.mp3",
+  "seconds": 11.26,
+  "stale": true
+ },
+ {
+  "id": "tx_intro8_juice",
+  "line": "intro8",
+  "driver": "juice",
+  "text": "Win ma show, Juice, an' ye get ma motor an' the keys tae the studio. Lose, ya useless sack o' shite, an' yer crash plays on a loop on ma channel forever, right next tae the fuckin' test card.",
+  "file": "audio/boss/charlie/tx_intro8_juice.mp3",
+  "seconds": 11.1,
+  "stale": true
+ },
+ {
+  "id": "tx_intro8_voltage",
+  "line": "intro8",
+  "driver": "voltage",
+  "text": "Win ma show, Voltage, an' ye get ma motor an' the keys tae the studio. Lose, ya useless sack o' shite, an' yer crash plays on a loop on ma channel forever, right next tae the fuckin' test card.",
+  "file": "audio/boss/charlie/tx_intro8_voltage.mp3",
+  "seconds": 11.99,
+  "stale": true
+ },
+ {
+  "id": "tx_intro8_count",
+  "line": "intro8",
+  "driver": "count",
+  "text": "Win ma show, The Count, an' ye get ma motor an' the keys tae the studio. Lose, ya useless sack o' shite, an' yer crash plays on a loop on ma channel forever, right next tae the fuckin' test card.",
+  "file": "audio/boss/charlie/tx_intro8_count.mp3",
+  "seconds": 11.34,
+  "stale": true
+ },
+ {
+  "id": "tx_intro8_sprocket",
+  "line": "intro8",
+  "driver": "sprocket",
+  "text": "Win ma show, Sprocket, an' ye get ma motor an' the keys tae the studio. Lose, ya useless sack o' shite, an' yer crash plays on a loop on ma channel forever, right next tae the fuckin' test card.",
+  "file": "audio/boss/charlie/tx_intro8_sprocket.mp3",
+  "seconds": 11.34,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt1_vinnie",
+  "line": "taunt1",
+  "driver": "vinnie",
+  "text": "It's the finale, Vinnie! Lights are hot, the crowd's steamin', an' you're the only daft prick in the buildin' that hasnae worked oot you're the fuckin' punchline!",
+  "file": "audio/boss/charlie/tx_taunt1_vinnie.mp3",
+  "seconds": 8.46,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt1_dolly",
+  "line": "taunt1",
+  "driver": "dolly",
+  "text": "It's the finale, Dolly! Lights are hot, the crowd's steamin', an' you're the only daft prick in the buildin' that hasnae worked oot you're the fuckin' punchline!",
+  "file": "audio/boss/charlie/tx_taunt1_dolly.mp3",
+  "seconds": 8.86,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt1_professor",
+  "line": "taunt1",
+  "driver": "professor",
+  "text": "It's the finale, The Professor! Lights are hot, the crowd's steamin', an' you're the only daft prick in the buildin' that hasnae worked oot you're the fuckin' punchline!",
+  "file": "audio/boss/charlie/tx_taunt1_professor.mp3",
+  "seconds": 9.12,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt1_mama",
+  "line": "taunt1",
+  "driver": "mama",
+  "text": "It's the finale, Mama! Lights are hot, the crowd's steamin', an' you're the only daft prick in the buildin' that hasnae worked oot you're the fuckin' punchline!",
+  "file": "audio/boss/charlie/tx_taunt1_mama.mp3",
+  "seconds": 8.46,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt1_juice",
+  "line": "taunt1",
+  "driver": "juice",
+  "text": "It's the finale, Juice! Lights are hot, the crowd's steamin', an' you're the only daft prick in the buildin' that hasnae worked oot you're the fuckin' punchline!",
+  "file": "audio/boss/charlie/tx_taunt1_juice.mp3",
+  "seconds": 8.46,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt1_voltage",
+  "line": "taunt1",
+  "driver": "voltage",
+  "text": "It's the finale, Voltage! Lights are hot, the crowd's steamin', an' you're the only daft prick in the buildin' that hasnae worked oot you're the fuckin' punchline!",
+  "file": "audio/boss/charlie/tx_taunt1_voltage.mp3",
+  "seconds": 8.93,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt1_count",
+  "line": "taunt1",
+  "driver": "count",
+  "text": "It's the finale, The Count! Lights are hot, the crowd's steamin', an' you're the only daft prick in the buildin' that hasnae worked oot you're the fuckin' punchline!",
+  "file": "audio/boss/charlie/tx_taunt1_count.mp3",
+  "seconds": 9.2,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt1_sprocket",
+  "line": "taunt1",
+  "driver": "sprocket",
+  "text": "It's the finale, Sprocket! Lights are hot, the crowd's steamin', an' you're the only daft prick in the buildin' that hasnae worked oot you're the fuckin' punchline!",
+  "file": "audio/boss/charlie/tx_taunt1_sprocket.mp3",
+  "seconds": 8.62,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt2_vinnie",
+  "line": "taunt2",
+  "driver": "vinnie",
+  "text": "Three races o' pure jammy fuckin' luck, Vinnie. Lovely. But this is ma studio, ya bawbag, an' the script's awready written. Ye die in the third act.",
+  "file": "audio/boss/charlie/tx_taunt2_vinnie.mp3",
+  "seconds": 10.21,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt2_dolly",
+  "line": "taunt2",
+  "driver": "dolly",
+  "text": "Three races o' pure jammy fuckin' luck, Dolly. Lovely. But this is ma studio, ya bawbag, an' the script's awready written. Ye die in the third act.",
+  "file": "audio/boss/charlie/tx_taunt2_dolly.mp3",
+  "seconds": 10.55,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt2_professor",
+  "line": "taunt2",
+  "driver": "professor",
+  "text": "Three races o' pure jammy fuckin' luck, The Professor. Lovely. But this is ma studio, ya bawbag, an' the script's awready written. Ye die in the third act.",
+  "file": "audio/boss/charlie/tx_taunt2_professor.mp3",
+  "seconds": 10.95,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt2_mama",
+  "line": "taunt2",
+  "driver": "mama",
+  "text": "Three races o' pure jammy fuckin' luck, Mama. Lovely. But this is ma studio, ya bawbag, an' the script's awready written. Ye die in the third act.",
+  "file": "audio/boss/charlie/tx_taunt2_mama.mp3",
+  "seconds": 10.55,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt2_juice",
+  "line": "taunt2",
+  "driver": "juice",
+  "text": "Three races o' pure jammy fuckin' luck, Juice. Lovely. But this is ma studio, ya bawbag, an' the script's awready written. Ye die in the third act.",
+  "file": "audio/boss/charlie/tx_taunt2_juice.mp3",
+  "seconds": 10.55,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt2_voltage",
+  "line": "taunt2",
+  "driver": "voltage",
+  "text": "Three races o' pure jammy fuckin' luck, Voltage. Lovely. But this is ma studio, ya bawbag, an' the script's awready written. Ye die in the third act.",
+  "file": "audio/boss/charlie/tx_taunt2_voltage.mp3",
+  "seconds": 10.79,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt2_count",
+  "line": "taunt2",
+  "driver": "count",
+  "text": "Three races o' pure jammy fuckin' luck, The Count. Lovely. But this is ma studio, ya bawbag, an' the script's awready written. Ye die in the third act.",
+  "file": "audio/boss/charlie/tx_taunt2_count.mp3",
+  "seconds": 10.4,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt2_sprocket",
+  "line": "taunt2",
+  "driver": "sprocket",
+  "text": "Three races o' pure jammy fuckin' luck, Sprocket. Lovely. But this is ma studio, ya bawbag, an' the script's awready written. Ye die in the third act.",
+  "file": "audio/boss/charlie/tx_taunt2_sprocket.mp3",
+  "seconds": 10.71,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt3_vinnie",
+  "line": "taunt3",
+  "driver": "vinnie",
+  "text": "Welcome tae the Mainframe, Vinnie. Smile for the big screen, ya glaikit bastart. I want the whole fuckin' country tae see yer coupon when I lap ye.",
+  "file": "audio/boss/charlie/tx_taunt3_vinnie.mp3",
+  "seconds": 9.01,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt3_dolly",
+  "line": "taunt3",
+  "driver": "dolly",
+  "text": "Welcome tae the Mainframe, Dolly. Smile for the big screen, ya glaikit bastart. I want the whole fuckin' country tae see yer coupon when I lap ye.",
+  "file": "audio/boss/charlie/tx_taunt3_dolly.mp3",
+  "seconds": 9.2,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt3_professor",
+  "line": "taunt3",
+  "driver": "professor",
+  "text": "Welcome tae the Mainframe, The Professor. Smile for the big screen, ya glaikit bastart. I want the whole fuckin' country tae see yer coupon when I lap ye.",
+  "file": "audio/boss/charlie/tx_taunt3_professor.mp3",
+  "seconds": 9.51,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt3_mama",
+  "line": "taunt3",
+  "driver": "mama",
+  "text": "Welcome tae the Mainframe, Mama. Smile for the big screen, ya glaikit bastart. I want the whole fuckin' country tae see yer coupon when I lap ye.",
+  "file": "audio/boss/charlie/tx_taunt3_mama.mp3",
+  "seconds": 8.93,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt3_juice",
+  "line": "taunt3",
+  "driver": "juice",
+  "text": "Welcome tae the Mainframe, Juice. Smile for the big screen, ya glaikit bastart. I want the whole fuckin' country tae see yer coupon when I lap ye.",
+  "file": "audio/boss/charlie/tx_taunt3_juice.mp3",
+  "seconds": 9.27,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt3_voltage",
+  "line": "taunt3",
+  "driver": "voltage",
+  "text": "Welcome tae the Mainframe, Voltage. Smile for the big screen, ya glaikit bastart. I want the whole fuckin' country tae see yer coupon when I lap ye.",
+  "file": "audio/boss/charlie/tx_taunt3_voltage.mp3",
+  "seconds": 9.27,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt3_count",
+  "line": "taunt3",
+  "driver": "count",
+  "text": "Welcome tae the Mainframe, The Count. Smile for the big screen, ya glaikit bastart. I want the whole fuckin' country tae see yer coupon when I lap ye.",
+  "file": "audio/boss/charlie/tx_taunt3_count.mp3",
+  "seconds": 9.12,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt3_sprocket",
+  "line": "taunt3",
+  "driver": "sprocket",
+  "text": "Welcome tae the Mainframe, Sprocket. Smile for the big screen, ya glaikit bastart. I want the whole fuckin' country tae see yer coupon when I lap ye.",
+  "file": "audio/boss/charlie/tx_taunt3_sprocket.mp3",
+  "seconds": 9.35,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt4_vinnie",
+  "line": "taunt4",
+  "driver": "vinnie",
+  "text": "Nice points, Vinnie. Shame I own the scoreboard, ya gullible wee cunt. I rigged it before ye'd even fun' the fuckin' ignition.",
+  "file": "audio/boss/charlie/tx_taunt4_vinnie.mp3",
+  "seconds": 8.39,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt4_dolly",
+  "line": "taunt4",
+  "driver": "dolly",
+  "text": "Nice points, Dolly. Shame I own the scoreboard, ya gullible wee cunt. I rigged it before ye'd even fun' the fuckin' ignition.",
+  "file": "audio/boss/charlie/tx_taunt4_dolly.mp3",
+  "seconds": 8.31,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt4_professor",
+  "line": "taunt4",
+  "driver": "professor",
+  "text": "Nice points, The Professor. Shame I own the scoreboard, ya gullible wee cunt. I rigged it before ye'd even fun' the fuckin' ignition.",
+  "file": "audio/boss/charlie/tx_taunt4_professor.mp3",
+  "seconds": 8.7,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt4_mama",
+  "line": "taunt4",
+  "driver": "mama",
+  "text": "Nice points, Mama. Shame I own the scoreboard, ya gullible wee cunt. I rigged it before ye'd even fun' the fuckin' ignition.",
+  "file": "audio/boss/charlie/tx_taunt4_mama.mp3",
+  "seconds": 8.39,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt4_juice",
+  "line": "taunt4",
+  "driver": "juice",
+  "text": "Nice points, Juice. Shame I own the scoreboard, ya gullible wee cunt. I rigged it before ye'd even fun' the fuckin' ignition.",
+  "file": "audio/boss/charlie/tx_taunt4_juice.mp3",
+  "seconds": 8.62,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt4_voltage",
+  "line": "taunt4",
+  "driver": "voltage",
+  "text": "Nice points, Voltage. Shame I own the scoreboard, ya gullible wee cunt. I rigged it before ye'd even fun' the fuckin' ignition.",
+  "file": "audio/boss/charlie/tx_taunt4_voltage.mp3",
+  "seconds": 8.46,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt4_count",
+  "line": "taunt4",
+  "driver": "count",
+  "text": "Nice points, The Count. Shame I own the scoreboard, ya gullible wee cunt. I rigged it before ye'd even fun' the fuckin' ignition.",
+  "file": "audio/boss/charlie/tx_taunt4_count.mp3",
+  "seconds": 8.46,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt4_sprocket",
+  "line": "taunt4",
+  "driver": "sprocket",
+  "text": "Nice points, Sprocket. Shame I own the scoreboard, ya gullible wee cunt. I rigged it before ye'd even fun' the fuckin' ignition.",
+  "file": "audio/boss/charlie/tx_taunt4_sprocket.mp3",
+  "seconds": 8.39,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt5_vinnie",
+  "line": "taunt5",
+  "driver": "vinnie",
+  "text": "Stay tuned, ya bawbags! We are experiencin' technical difficulties. Efter the break I'm gonnae rip yer fuckin' wheels aff, Vinnie, an' shove 'em right up yer arse on live telly!",
+  "file": "audio/boss/charlie/tx_taunt5_vinnie.mp3",
+  "seconds": 10.63,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt5_dolly",
+  "line": "taunt5",
+  "driver": "dolly",
+  "text": "Stay tuned, ya bawbags! We are experiencin' technical difficulties. Efter the break I'm gonnae rip yer fuckin' wheels aff, Dolly, an' shove 'em right up yer arse on live telly!",
+  "file": "audio/boss/charlie/tx_taunt5_dolly.mp3",
+  "seconds": 10.14,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt5_professor",
+  "line": "taunt5",
+  "driver": "professor",
+  "text": "Stay tuned, ya bawbags! We are experiencin' technical difficulties. Efter the break I'm gonnae rip yer fuckin' wheels aff, The Professor, an' shove 'em right up yer arse on live telly!",
+  "file": "audio/boss/charlie/tx_taunt5_professor.mp3",
+  "seconds": 10.79,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt5_mama",
+  "line": "taunt5",
+  "driver": "mama",
+  "text": "Stay tuned, ya bawbags! We are experiencin' technical difficulties. Efter the break I'm gonnae rip yer fuckin' wheels aff, Mama, an' shove 'em right up yer arse on live telly!",
+  "file": "audio/boss/charlie/tx_taunt5_mama.mp3",
+  "seconds": 10.29,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt5_juice",
+  "line": "taunt5",
+  "driver": "juice",
+  "text": "Stay tuned, ya bawbags! We are experiencin' technical difficulties. Efter the break I'm gonnae rip yer fuckin' wheels aff, Juice, an' shove 'em right up yer arse on live telly!",
+  "file": "audio/boss/charlie/tx_taunt5_juice.mp3",
+  "seconds": 10.4,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt5_voltage",
+  "line": "taunt5",
+  "driver": "voltage",
+  "text": "Stay tuned, ya bawbags! We are experiencin' technical difficulties. Efter the break I'm gonnae rip yer fuckin' wheels aff, Voltage, an' shove 'em right up yer arse on live telly!",
+  "file": "audio/boss/charlie/tx_taunt5_voltage.mp3",
+  "seconds": 10.48,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt5_count",
+  "line": "taunt5",
+  "driver": "count",
+  "text": "Stay tuned, ya bawbags! We are experiencin' technical difficulties. Efter the break I'm gonnae rip yer fuckin' wheels aff, The Count, an' shove 'em right up yer arse on live telly!",
+  "file": "audio/boss/charlie/tx_taunt5_count.mp3",
+  "seconds": 10.48,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt5_sprocket",
+  "line": "taunt5",
+  "driver": "sprocket",
+  "text": "Stay tuned, ya bawbags! We are experiencin' technical difficulties. Efter the break I'm gonnae rip yer fuckin' wheels aff, Sprocket, an' shove 'em right up yer arse on live telly!",
+  "file": "audio/boss/charlie/tx_taunt5_sprocket.mp3",
+  "seconds": 10.4,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt6_vinnie",
+  "line": "taunt6",
+  "driver": "vinnie",
+  "text": "Wan race left, Vinnie. Win, an' you're a star. Lose, an' you're static, background noise, a skid mark on the end credits, ya fanny.",
+  "file": "audio/boss/charlie/tx_taunt6_vinnie.mp3",
+  "seconds": 8.7,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt6_dolly",
+  "line": "taunt6",
+  "driver": "dolly",
+  "text": "Wan race left, Dolly. Win, an' you're a star. Lose, an' you're static, background noise, a skid mark on the end credits, ya fanny.",
+  "file": "audio/boss/charlie/tx_taunt6_dolly.mp3",
+  "seconds": 8.86,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt6_professor",
+  "line": "taunt6",
+  "driver": "professor",
+  "text": "Wan race left, The Professor. Win, an' you're a star. Lose, an' you're static, background noise, a skid mark on the end credits, ya fanny.",
+  "file": "audio/boss/charlie/tx_taunt6_professor.mp3",
+  "seconds": 9.35,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt6_mama",
+  "line": "taunt6",
+  "driver": "mama",
+  "text": "Wan race left, Mama. Win, an' you're a star. Lose, an' you're static, background noise, a skid mark on the end credits, ya fanny.",
+  "file": "audio/boss/charlie/tx_taunt6_mama.mp3",
+  "seconds": 8.7,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt6_juice",
+  "line": "taunt6",
+  "driver": "juice",
+  "text": "Wan race left, Juice. Win, an' you're a star. Lose, an' you're static, background noise, a skid mark on the end credits, ya fanny.",
+  "file": "audio/boss/charlie/tx_taunt6_juice.mp3",
+  "seconds": 9.01,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt6_voltage",
+  "line": "taunt6",
+  "driver": "voltage",
+  "text": "Wan race left, Voltage. Win, an' you're a star. Lose, an' you're static, background noise, a skid mark on the end credits, ya fanny.",
+  "file": "audio/boss/charlie/tx_taunt6_voltage.mp3",
+  "seconds": 9.27,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt6_count",
+  "line": "taunt6",
+  "driver": "count",
+  "text": "Wan race left, The Count. Win, an' you're a star. Lose, an' you're static, background noise, a skid mark on the end credits, ya fanny.",
+  "file": "audio/boss/charlie/tx_taunt6_count.mp3",
+  "seconds": 8.93,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt6_sprocket",
+  "line": "taunt6",
+  "driver": "sprocket",
+  "text": "Wan race left, Sprocket. Win, an' you're a star. Lose, an' you're static, background noise, a skid mark on the end credits, ya fanny.",
+  "file": "audio/boss/charlie/tx_taunt6_sprocket.mp3",
+  "seconds": 9.01,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt7_vinnie",
+  "line": "taunt7",
+  "driver": "vinnie",
+  "text": "Vinnie, I watched yer last three races in slow motion. Twice. A steamin' seagull in a shoppin' trolley drives better than you, an' at least it has the decency tae look affronted, ya clueless wee fud.",
+  "file": "audio/boss/charlie/tx_taunt7_vinnie.mp3",
+  "seconds": 13.43,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt7_dolly",
+  "line": "taunt7",
+  "driver": "dolly",
+  "text": "Dolly, I watched yer last three races in slow motion. Twice. A steamin' seagull in a shoppin' trolley drives better than you, an' at least it has the decency tae look affronted, ya clueless wee fud.",
+  "file": "audio/boss/charlie/tx_taunt7_dolly.mp3",
+  "seconds": 13.35,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt7_professor",
+  "line": "taunt7",
+  "driver": "professor",
+  "text": "The Professor, I watched yer last three races in slow motion. Twice. A steamin' seagull in a shoppin' trolley drives better than you, an' at least it has the decency tae look affronted, ya clueless wee fud.",
+  "file": "audio/boss/charlie/tx_taunt7_professor.mp3",
+  "seconds": 13.74,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt7_mama",
+  "line": "taunt7",
+  "driver": "mama",
+  "text": "Mama, I watched yer last three races in slow motion. Twice. A steamin' seagull in a shoppin' trolley drives better than you, an' at least it has the decency tae look affronted, ya clueless wee fud.",
+  "file": "audio/boss/charlie/tx_taunt7_mama.mp3",
+  "seconds": 13.27,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt7_juice",
+  "line": "taunt7",
+  "driver": "juice",
+  "text": "Juice, I watched yer last three races in slow motion. Twice. A steamin' seagull in a shoppin' trolley drives better than you, an' at least it has the decency tae look affronted, ya clueless wee fud.",
+  "file": "audio/boss/charlie/tx_taunt7_juice.mp3",
+  "seconds": 13.66,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt7_voltage",
+  "line": "taunt7",
+  "driver": "voltage",
+  "text": "Voltage, I watched yer last three races in slow motion. Twice. A steamin' seagull in a shoppin' trolley drives better than you, an' at least it has the decency tae look affronted, ya clueless wee fud.",
+  "file": "audio/boss/charlie/tx_taunt7_voltage.mp3",
+  "seconds": 13.51,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt7_count",
+  "line": "taunt7",
+  "driver": "count",
+  "text": "The Count, I watched yer last three races in slow motion. Twice. A steamin' seagull in a shoppin' trolley drives better than you, an' at least it has the decency tae look affronted, ya clueless wee fud.",
+  "file": "audio/boss/charlie/tx_taunt7_count.mp3",
+  "seconds": 13.35,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt7_sprocket",
+  "line": "taunt7",
+  "driver": "sprocket",
+  "text": "Sprocket, I watched yer last three races in slow motion. Twice. A steamin' seagull in a shoppin' trolley drives better than you, an' at least it has the decency tae look affronted, ya clueless wee fud.",
+  "file": "audio/boss/charlie/tx_taunt7_sprocket.mp3",
+  "seconds": 13.66,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt8_vinnie",
+  "line": "taunt8",
+  "driver": "vinnie",
+  "text": "Overclock's warmed up, Vinnie. Four laps, then I unplug yer sorry arse, an' no' wan fuckin' person on the planet'll notice the difference, ya total waste o' electricity.",
+  "file": "audio/boss/charlie/tx_taunt8_vinnie.mp3",
+  "seconds": 8.39,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt8_dolly",
+  "line": "taunt8",
+  "driver": "dolly",
+  "text": "Overclock's warmed up, Dolly. Four laps, then I unplug yer sorry arse, an' no' wan fuckin' person on the planet'll notice the difference, ya total waste o' electricity.",
+  "file": "audio/boss/charlie/tx_taunt8_dolly.mp3",
+  "seconds": 8.23,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt8_professor",
+  "line": "taunt8",
+  "driver": "professor",
+  "text": "Overclock's warmed up, The Professor. Four laps, then I unplug yer sorry arse, an' no' wan fuckin' person on the planet'll notice the difference, ya total waste o' electricity.",
+  "file": "audio/boss/charlie/tx_taunt8_professor.mp3",
+  "seconds": 8.93,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt8_mama",
+  "line": "taunt8",
+  "driver": "mama",
+  "text": "Overclock's warmed up, Mama. Four laps, then I unplug yer sorry arse, an' no' wan fuckin' person on the planet'll notice the difference, ya total waste o' electricity.",
+  "file": "audio/boss/charlie/tx_taunt8_mama.mp3",
+  "seconds": 8.46,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt8_juice",
+  "line": "taunt8",
+  "driver": "juice",
+  "text": "Overclock's warmed up, Juice. Four laps, then I unplug yer sorry arse, an' no' wan fuckin' person on the planet'll notice the difference, ya total waste o' electricity.",
+  "file": "audio/boss/charlie/tx_taunt8_juice.mp3",
+  "seconds": 8.46,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt8_voltage",
+  "line": "taunt8",
+  "driver": "voltage",
+  "text": "Overclock's warmed up, Voltage. Four laps, then I unplug yer sorry arse, an' no' wan fuckin' person on the planet'll notice the difference, ya total waste o' electricity.",
+  "file": "audio/boss/charlie/tx_taunt8_voltage.mp3",
+  "seconds": 8.62,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt8_count",
+  "line": "taunt8",
+  "driver": "count",
+  "text": "Overclock's warmed up, The Count. Four laps, then I unplug yer sorry arse, an' no' wan fuckin' person on the planet'll notice the difference, ya total waste o' electricity.",
+  "file": "audio/boss/charlie/tx_taunt8_count.mp3",
+  "seconds": 8.7,
+  "stale": true
+ },
+ {
+  "id": "tx_taunt8_sprocket",
+  "line": "taunt8",
+  "driver": "sprocket",
+  "text": "Overclock's warmed up, Sprocket. Four laps, then I unplug yer sorry arse, an' no' wan fuckin' person on the planet'll notice the difference, ya total waste o' electricity.",
+  "file": "audio/boss/charlie/tx_taunt8_sprocket.mp3",
+  "seconds": 8.7,
+  "stale": true
+ }
+]

@@ -17,6 +17,9 @@ import heatSeeker from './heatSeeker.js';
 import railgun from './railgun.js';
 import mortar from './mortar.js';
 import empPulse from './empPulse.js';
+import virusMine from './virusMine.js';
+import firewall from './firewall.js';
+import zipBomb from './zipBomb.js';
 
 register(arc);
 register(saw);
@@ -33,5 +36,8 @@ register(heatSeeker);
 register(railgun);
 register(mortar);
 register(empPulse);
+register(virusMine);
+register(firewall);
+register(zipBomb);
 
 export * from './registry.js';

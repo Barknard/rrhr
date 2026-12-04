@@ -7,20 +7,36 @@ import { bakeModel } from './voxel/bake.js';
 import { framesToCanvases } from './vehicleDraw.js';
 import { shadowShape } from './shadow.js';
 import { FLYOFF_TIME, FLYOFF_SINK } from '../physics/carPhysics.js';
-import { stackModel, beaconModel, crateModel, STACK_TOP, BEACON_TOP } from './props.js';
+import { crateModel } from './props.js';
+import { drawHazards } from './hazards.js';
 import { LOOK_LIST, DRAW_BY_ENTITY, CAR_DRAWS } from './weapons/index.js';
+import { THEMES, themeOf } from '../kit/packs.js';
+import { standings } from '../game/race.js';
 
 // Draws a whole frame of the race in HD: the animated world, road marks and craters, launch pads, ground effects,
-// then everything standing on the track depth-sorted (props, crates, every weapon's entities as its look draws
-// them, vehicles, trailers), then flying effects and the flash. Browser only.
-export { STACK_TOP };
+// then everything standing on the track depth-sorted (props, landmarks, crates, every weapon's entities as its look
+// draws them, vehicles, trailers), then flying effects and the flash. Browser only. The world's own scenery (its
+// props and landmarks) is its theme's (src/kit/api.js): drawn here through the theme's hooks, naming none.
 
 export function bakeSceneSprites() {
   return {
-    stack: framesToCanvases(bakeModel(stackModel(), 1))[0],
-    beacon: framesToCanvases(bakeModel(beaconModel(), 1))[0],
+    // every theme's props, by theme key and prop type
+    props: Object.fromEntries(Object.values(THEMES).map(th => [th.key, Object.fromEntries(Object.entries(th.props ?? {}).map(([type, p]) => [type, framesToCanvases(bakeModel(p.model(), 1))[0]]))])),
     crate: framesToCanvases(bakeModel(crateModel(), 32)),
     weapons: Object.fromEntries(LOOK_LIST.filter(l => l.bake).map(l => [l.key, l.bake()])), // each look's own sprites
+  };
+}
+
+// A theme's landmark models, each baked the first time it shows and kept (per theme); a world's are all baked on its
+// first frame (the intro tour), so no landmark costs a hitch mid-race.
+const MARKS = new WeakMap(), WARM = new WeakSet();
+function landmarkSprite(lm) {
+  let cache = MARKS.get(lm);
+  if (!cache) MARKS.set(lm, (cache = new Map()));
+  return key => {
+    let s = cache.get(key);
+    if (!s) cache.set(key, (s = framesToCanvases(bakeModel(lm.models[key](), 1))[0]));
+    return s;
   };
 }
 
@@ -44,7 +60,7 @@ function castShadow(ctx, sx, sy, size, heading, height) {
 }
 
 // A car flying off the track tumbles (rolls by its spin) and swells toward the camera at the top of the arc,
-// then shrinks as it sinks into the lava; once it is under, only the splash shows.
+// then shrinks as it sinks into the sea; once it is under, only the splash shows.
 function tumbleOf(car) {
   if (!car.flying) return null;
   const k = Math.min(1, car.flying.t / FLYOFF_TIME), sink = Math.max(0.3, Math.min(1, 1 + (car.z ?? 0) / 12));
@@ -59,10 +75,14 @@ const blit = (ctx, s, x, y) => ctx.drawImage(s.canvas, Math.round(x) - s.ox, Mat
 export function drawScene(ctx, s) {
   const { race, world, cam, t, fx, sprites, vdraw } = s;
   const view = makeView(world.origin.x, world.origin.y, cam.x, cam.y); // (gx, gy, zPx = 0) -> [x, y] on the view (fx/view.js)
+  const theme = themeOf(world.theme), lm = theme.landmarks; // the world's own look and its set pieces' hooks
+  const lk = lm && { view, t, sprite: landmarkSprite(lm), standings }; // what a theme's landmark hooks get
 
   drawStamps(world, race.track, fx.stamps); // marks are written into the world once, never redrawn
   fx.stamps.length = 0;
   drawCraters(world, race);
+  if (lm && world.landmarks && !WARM.has(world)) { WARM.add(world); for (const key of lm.warm(world)) lk.sprite(key); }
+  lm?.live?.(world, race, lk); // a set piece that follows the race (Series 2: the Big Screen's mood)
   composite(world, cam.x, cam.y, t, s.frame.u32, s.viewW, s.viewH);
   ctx.putImageData(s.frame.img, 0, 0);
 
@@ -82,22 +102,22 @@ export function drawScene(ctx, s) {
     }
   }
 
+  drawHazards(ctx, race, view, t); // Series 2's track hazards (render/hazards.js); nothing on a course without any
+  lm?.ground?.(ctx, world, race, lk); // a set piece painted on the ground under everything standing
   drawFx(ctx, fx, view, 'ground', t);
 
   const items = [];
   const add = (gx, gy, draw) => items.push({ d: gx + gy, draw });
+  const propSprites = sprites.props[theme.key], props = theme.props ?? {};
   for (const p of world.props) {
     add(p.x, p.y, () => {
       const [x, y] = view(p.x, p.y, 0);
       drawDisc(ctx, x + 2, y + 1, 9, 8, 0x05030a);
-      blit(ctx, p.type === 'stack' ? sprites.stack : sprites.beacon, x, y);
-      if (p.type === 'beacon') {
-        const on = (t + p.x) % 1.2 < 0.5;
-        if (on) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawDisc(ctx, x, y - BEACON_TOP - 1, 9, 5, 0x801010); drawDisc(ctx, x, y - BEACON_TOP - 1, 4, 12, 0xff3030); ctx.restore(); }
-        ctx.fillStyle = on ? '#ffe0e0' : '#5a1010'; ctx.fillRect(Math.round(x) - 1, Math.round(y - BEACON_TOP - 2), 2, 2);
-      }
+      blit(ctx, propSprites[p.type], x, y);
+      props[p.type]?.glow?.(ctx, x, y, t, p); // its lights (a blinking beacon, an LED)
     });
   }
+  if (lm) for (const p of world.landmarks ?? []) add(p.x, p.y, () => lm.draw(ctx, p, lk)); // the course's set pieces
   // a mystery crate, spinning and bobbing (phase: where in its spin it is); a look may draw one too (a decoy)
   const crate = (gx, gy, gz, phase) => {
     const [x, y] = view(gx, gy, gz * Z_SCALE);

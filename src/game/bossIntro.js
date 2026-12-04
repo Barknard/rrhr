@@ -14,7 +14,7 @@ import { TIMING, LAYOUT } from '../ui/theme.js';
 import { VIEW_H } from './camera.js';
 
 const MANIFEST = 'assets/audio/boss/kingCinder/manifest.json';
-const BAG_KEY = 'rrhr.kingCinder.bag';
+const KING_BAG = 'rrhr.kingCinder.bag';
 export const BOSS_DRIVER = 'kingCinder';
 
 // The shuffle bag, as Mel's (announcer.js): every line once, in a random order, before any comes round again, and a
@@ -34,17 +34,54 @@ export function nextFromBag(n, bag, rng = Math.random) {
   return { index, bag: { ...b, pos: b.pos + 1, last: index } };
 }
 
-const fetchManifest = () => fetch(MANIFEST).then(r => {
-  if (!r.ok) throw new Error(`king cinder manifest: ${r.status}`);
+// A transmission's written lines, drawn (Eddie 2026-12-01: "rotate the saying so all are used"). The same bag, over
+// a pool of line keys (['intro1', 'intro2', ...]: a family's lines, or the ones recorded for the player's driver),
+// n lines for one transmission's n head shots: every line once before any comes again, and never the same line twice
+// in one transmission (a new round that would repeat one already drawn takes the next unsaid one of that round
+// instead). kept: { pool, order, pos, last } or anything else; a different pool (a line recorded since) starts a fresh
+// round that does not open with the last line said. Pure: -> { keys, kept } (the bag to keep).
+export function drawKeys(pool, n, kept, rng = Math.random) {
+  const same = Array.isArray(kept?.pool) && kept.pool.length === pool.length && kept.pool.every((k, i) => k === pool[i]);
+  let b = same ? kept : { last: pool.indexOf(Array.isArray(kept?.pool) ? kept.pool[kept.last] : undefined) };
+  const used = new Set();
+  for (let k = 0; k < Math.min(n, pool.length); k++) {
+    const pick = nextFromBag(pool.length, b, rng);
+    b = pick.bag;
+    if (used.has(pick.index)) { // (only when this transmission opened a new round)
+      const j = b.order.findIndex((v, p) => p >= b.pos && !used.has(v));
+      if (j >= 0) { [b.order[b.pos - 1], b.order[j]] = [b.order[j], b.order[b.pos - 1]]; b.last = b.order[b.pos - 1]; }
+    }
+    used.add(b.last);
+  }
+  return { keys: [...used].map(i => pool[i]), kept: { pool: [...pool], order: b.order, pos: b.pos, last: b.last } };
+}
+// The bags, one per line family, kept in storage (rrhr.lines.<family>) so a reload does not start a family over.
+//   peek(family, pool, n) -> { keys, keep() }: keep() stores the bag once the lines are really used.
+export function createLineDraw({ storage = globalThis.localStorage ?? null, rng = Math.random } = {}) {
+  const KEY = family => `rrhr.lines.${family}`;
+  return {
+    peek(family, pool, n) {
+      let kept = null;
+      try { kept = JSON.parse(storage?.getItem(KEY(family)) ?? 'null'); } catch { /* none kept */ }
+      const d = drawKeys(pool, n, kept, rng);
+      return { keys: d.keys, keep: () => { try { storage?.setItem(KEY(family), JSON.stringify(d.kept)); } catch { /* not kept */ } } };
+    },
+  };
+}
+
+const fetchManifest = (url = MANIFEST) => () => fetch(url).then(r => {
+  if (!r.ok) throw new Error(`boss manifest ${url}: ${r.status}`);
   return r.json();
 });
 
 // His lines for the session: the manifest loads once (if it fails he has nothing to say, and Mel goes first as
 // in any other race); the bag is kept in storage so a reload does not start him over.
-export function createBossLines({ load = fetchManifest, storage = globalThis.localStorage ?? null, rng = Math.random } = {}) {
+// boss: another series' boss (his own folder, assets/audio/boss/<boss>/, and his own bag); King Cinder's by default.
+export function createBossLines({ boss = BOSS_DRIVER, load = fetchManifest(boss === BOSS_DRIVER ? MANIFEST : `assets/audio/boss/${boss}/manifest.json`), storage = globalThis.localStorage ?? null, rng = Math.random } = {}) {
+  const BAG_KEY = boss === BOSS_DRIVER ? KING_BAG : `rrhr.${boss}.bag`;
   let lines = null, loading = null;
   const ready = () => (loading ??= (async () => {
-    try { const m = await load(); lines = Array.isArray(m) ? m.filter(l => l?.file && l?.text && !l.line) : []; } catch { lines = []; }
+    try { const m = await load(); lines = Array.isArray(m) ? m.filter(l => l?.file && l?.text && !l.line).map(l => (l.stale ? { ...l, file: null } : l)) : []; } catch { lines = []; } // stale: a rewritten line, its words with no take
   })());
   return {
     async next() { // -> { id, text, file, seconds } or null
@@ -76,7 +113,7 @@ export function kingCinderFirst({ track, car, boss, lines, audio, settings, hush
     if (!line || !bossSpeaking(hold)) return; // nothing recorded (or skipped meanwhile): straight to Mel
     hold.bossLine = line;
     const { voice, captions } = settings();
-    if (!voice) { hold.bossRead = captions ? readSecs(line.text) : 0; return; }
+    if (!voice || !line.file) { hold.bossRead = captions ? readSecs(line.text) : 0; return; }
     await audio.playSequence([line.file], { onStart });
   }, then);
   return hold;

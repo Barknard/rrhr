@@ -1,14 +1,15 @@
-// The C&C-style transmission: King Cinder's briefing, played as pre-rendered "video" on a CRT. The timelines and
+// The C&C-style transmission: a series boss's briefing (King Cinder's; Computer Chip Charlie's in Series 2), played as pre-rendered "video" on a CRT. The timelines and
 // transmissionAt are pure; drawTransmission is the browser side. The integrator supplies the pictures:
 //   assets.flyover(ctx, secs)       draws the Slag Pit flyover (640x360) for the title card
-//   assets.ride(ctx, secs)          draws the Slaghog turntable (640x360)
-//   assets.portrait(key, frame)     a baked portrait: a canvas, or { canvas, ox, oy }. kingCinder frames 0/1 idle, 2/3 talk
+//   assets.ride(ctx, secs)          draws the boss's ride on a turntable (640x360)
+//   assets.portrait(key, frame)     a baked portrait: a canvas, or { canvas, ox, oy }. A boss's frames 0/1 idle, 2/3 talk
 //   assets.name                     the player's driver, for {name}
 //   assets.makeCanvas(w, h)         optional; defaults to document.createElement('canvas')
 // Purely visual: Math.random is never used, the noise is a hash of the time, so the race stays deterministic.
-// He speaks his head shots in his own voice (createTransmissionRun below; transmissionVoice.js in the browser): a
+// A boss speaks his head shots in his own voice (createTransmissionRun below; transmissionVoice.js in the browser): a
 // head shot then lasts as long as he talks, his words type out as he says them, and his jaw moves only while his
-// voice sounds. With the voice off, or a recording that will not play, the fixed timeline below is the timing.
+// voice sounds. With the voice off, or a recording that will not play, the fixed timeline below is the timing,
+// except that a head shot holds until its words are typed (createTransmissionRun, TEXT_BEAT).
 import { LINES } from '../audio/lines.js';
 import { drawText, textWidth } from './uiFont.js';
 import { TEXT, COLOR, rgba, tint } from './theme.js';
@@ -21,32 +22,99 @@ const LEVELS = 6; // colour levels per channel after posterising
 
 const say = line => line.replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim(); // drop the ElevenLabs tags
 
-// His spoken head lines, tags and all (the tags go to ElevenLabs, never on screen). `node tools/elevenlabs.mjs boss`
+// A head shot's line comes from a family of the boss's written lines (audio/lines.js: cinder_intro, charlie_taunt...);
+// a line's key is the family's last word and its number: charlie_intro's second line is 'intro2'. Each shot names its
+// family and its own line (says: the one it says when nothing is drawn, as before the rotation).
+export const familyKeys = family => (LINES[family] ?? []).map((_, i) => `${family.slice(family.lastIndexOf('_') + 1)}${i + 1}`);
+export const familyLine = (family, key) => LINES[family]?.[familyKeys(family).indexOf(key)];
+const saysOf = (...families) => Object.fromEntries(families.flatMap(f => familyKeys(f).map(k => [k, familyLine(f, k)])));
+
+// His recorded head lines, tags and all (the tags go to ElevenLabs, never on screen). `node tools/elevenlabs.mjs boss`
 // records each in his voice, one whole take per driver: assets/audio/boss/kingCinder/tx_<key>_<driver>.mp3.
+// King Cinder: three of his sixteen (the owner has not said yes to the rest yet).
 export const CINDER_SAYS = { intro1: LINES.cinder_intro[0], intro6: LINES.cinder_intro[5], taunt1: LINES.cinder_taunt[0] };
+// Computer Chip Charlie's, the same way (Series 2): all sixteen of his written lines (Eddie 2026-12-01: "rotate the
+// saying so all are used"), his takes in assets/audio/boss/charlie/ (tx_<key>_<driver>.mp3 in a manifest.json,
+// words.json beside it).
+export const CHARLIE_SAYS = saysOf('charlie_intro', 'charlie_taunt');
 
 export const TRANSMISSIONS = {
   seriesIntro: [
     { at: 0, shot: 'boot', text: 'INCOMING TRANSMISSION...' },
     { at: 1.4, shot: 'boot', text: 'SIGNAL ACQUIRED' },
     { at: 2.4, shot: 'title', text: 'THE SLAG CIRCUIT' },
-    { at: 6.4, shot: 'head', says: 'intro1', text: say(CINDER_SAYS.intro1) },
-    { at: 10.6, shot: 'head', says: 'intro6', text: say(CINDER_SAYS.intro6) },
+    { at: 6.4, shot: 'head', family: 'cinder_intro', says: 'intro1', text: say(CINDER_SAYS.intro1) },
+    { at: 10.6, shot: 'head', family: 'cinder_intro', says: 'intro6', text: say(CINDER_SAYS.intro6) },
     { at: 14.8, shot: 'ride', text: 'THREAT LEVEL: MOLTEN' },
     { at: 18.4, shot: 'end', text: 'TRANSMISSION ENDS' },
     { at: 20, shot: 'end' }, // the static cut; the transmission is over
   ],
   finaleTaunt: [
     { at: 0, shot: 'boot', text: 'INCOMING TRANSMISSION...' },
-    { at: 0.8, shot: 'head', says: 'taunt1', text: say(CINDER_SAYS.taunt1) },
+    { at: 0.8, shot: 'head', family: 'cinder_taunt', says: 'taunt1', text: say(CINDER_SAYS.taunt1) },
     { at: 4.6, shot: 'ride', text: 'THREAT LEVEL: MOLTEN' },
     { at: 6.8, shot: 'end', text: 'TRANSMISSION ENDS' },
     { at: 8, shot: 'end' },
   ],
+  // Series 2: Computer Chip Charlie hijacks the broadcast. Same beats as King Cinder's, his words, his stamps.
+  charlieIntro: [
+    { at: 0, shot: 'boot', text: 'INCOMING TRANSMISSION...' },
+    { at: 0.8, shot: 'boot', text: 'SIGNAL LOST' },
+    { at: 1.4, shot: 'boot', text: 'SIGNAL HIJACKED' },
+    { at: 2.4, shot: 'title', text: 'THE MOTHERBOARD' },
+    { at: 6.4, shot: 'head', family: 'charlie_intro', says: 'intro1', text: say(CHARLIE_SAYS.intro1) },
+    { at: 10.6, shot: 'head', family: 'charlie_intro', says: 'intro6', text: say(CHARLIE_SAYS.intro6) },
+    { at: 14.8, shot: 'ride', text: 'THREAT LEVEL: OVERCLOCKED' },
+    { at: 18.4, shot: 'end', text: "WE'LL BE RIGHT BACK" },
+    { at: 20, shot: 'end' },
+  ],
+  charlieTaunt: [
+    { at: 0, shot: 'boot', text: 'INCOMING TRANSMISSION...' },
+    { at: 0.8, shot: 'head', family: 'charlie_taunt', says: 'taunt1', text: say(CHARLIE_SAYS.taunt1) },
+    { at: 4.6, shot: 'ride', text: 'THREAT LEVEL: OVERCLOCKED' },
+    { at: 6.8, shot: 'end', text: "WE'LL BE RIGHT BACK" },
+    { at: 8, shot: 'end' },
+  ],
 };
-// The transmissions that also carry one of his ten recorded lines (bossIntro.js createBossLines): a second head shot
-// right after his written one.
-export const WITH_BOSS_LINE = new Set(['finaleTaunt']);
+for (const k of ['charlieIntro', 'charlieTaunt']) TRANSMISSIONS[k].host = 'charlie';
+// The transmissions that also carry one of the boss's recorded lines (bossIntro.js createBossLines): a second head
+// shot right after his written one (a boss with none recorded: no second shot).
+export const WITH_BOSS_LINE = new Set(['finaleTaunt', 'charlieTaunt']);
+
+// Who is on the screen: his name over the captions, his portrait, the title card's tagline and the talking head's
+// backdrop. A script's host is its .host (King Cinder when it has none). A new series' boss: one row here, his
+// scripts above (each with .host), and one row in BY_BOSS (docs/series/ADDING-A-SERIES.md).
+export const HOSTS = {
+  kingCinder: { name: 'KING CINDER', portrait: 'kingCinder', tagline: 'SERIES 1   FOUR RACES   ONE KING', sky: ['#1a0806', '#4a1408'], glow: [255, 90, 20] },
+  charlie: { name: 'COMPUTER CHIP CHARLIE', portrait: 'charlie', tagline: 'SERIES 2   FOUR RACES   ONE HOST', sky: ['#06081e', '#1a1040'], glow: [90, 255, 160] },
+};
+export const hostOf = script => HOSTS[script?.host] ?? HOSTS.kingCinder;
+// The series flow asks for 'seriesIntro' and 'finaleTaunt'; each boss plays his own.
+const BY_BOSS = { charlie: { seriesIntro: 'charlieIntro', finaleTaunt: 'charlieTaunt' } };
+export const transmissionKey = (name, boss = 'kingCinder') => BY_BOSS[boss]?.[name] ?? name;
+export const transmissionFor = (name, boss = 'kingCinder') => TRANSMISSIONS[transmissionKey(name, boss)];
+
+// Which line each head shot says this time (Eddie 2026-12-01: "rotate the saying so all are used"). Per family, its
+// shots draw distinct lines from a pool: with the voice on, the family's lines recorded for the player's driver
+// (recorded: a Set of line keys; none recorded for him: every written line, as text); with the voice off (recorded
+// null), every written line. A pool no bigger than the shots that draw from it has nothing to rotate: each shot keeps
+// its own line, in the script's order (King Cinder today: his three recorded lines, as before).
+//   draw(family, pool, n) -> { keys, keep() }  (game/bossIntro.js createLineDraw: the bag, kept across sessions)
+// Pure apart from draw: -> { heads: [{ i: the beat's index, says, text }], keep() } (keep once the lines are used).
+export function castHeads(script, { recorded = null, draw }) {
+  const shotsOf = new Map();
+  script.forEach((b, i) => { if (b.shot === 'head' && b.family) shotsOf.set(b.family, [...(shotsOf.get(b.family) ?? []), i]); });
+  const heads = [], keeps = [];
+  for (const [family, shots] of shotsOf) {
+    const written = familyKeys(family), have = recorded ? written.filter(k => recorded.has(k)) : [];
+    const pool = have.length ? have : written;
+    if (pool.length <= shots.length) continue;
+    const { keys, keep } = draw(family, pool, shots.length);
+    keys.forEach((key, j) => heads.push({ i: shots[j], says: key, text: say(familyLine(family, key)) }));
+    keeps.push(keep);
+  }
+  return { heads, keep: () => keeps.forEach(k => k?.()) };
+}
 
 // Where a transmission is at time t (seconds) on its fixed timeline: the shot, its full text ({name} filled in), the
 // part typed so far, whether King Cinder's jaw is open, the seconds into this beat, and whether it has finished.
@@ -138,19 +206,34 @@ export const WORD_LAG = 0.03;
 //            speakers after the clock }
 //   extra    a promise of one of his ten lines ({ id, text, file }), or null: a second head shot after his written
 //            one, if it arrives before that shot is over
+//   cast     a promise of castHeads (or null): the lines his head shots say this time, taken only if it arrives
+//            before the first of those shots starts (else every shot says its scripted line, as before)
 // A head shot with his voice lasts until his line is over plus VOICE_BEAT (never cut mid-word); every later shot
-// moves with it. Without his voice a shot keeps its fixed length and the words type at TYPE_CPS, as before.
+// moves with it. A head shot with no voice to follow (no recording, the voice setting off, or his voice failed to
+// start) types its words at TYPE_CPS and lasts until they are all on screen plus TEXT_BEAT, never less than its
+// scripted length (Eddie 2026-12-01, pick 6a: a fixed 4.2 s cut Charlie's lines off); every later shot moves with it.
+// Every other shot keeps its fixed length.
 export const VOICE_BEAT = 0.7;  // s: the head shot holds this long after his last word
+export const TEXT_BEAT = 0.7;   // s: a head shot with no voice holds this long after its last letter is typed
 export const VOICE_WAIT = 1.5;  // s: his line has not started by now (it will not load): the shot plays as text
 export const VOICE_GRACE = 1.5; // s: his line ran this long past its length without ending: move on regardless
 export const EXTRA_HOLD = 1.2;  // s: the extra line's shot, as text: its typing time plus this
-export function createTransmissionRun(script, { name = 'DRIVER', driver = null, voice = null, extra = null } = {}) {
+export function createTransmissionRun(script, { name = 'DRIVER', driver = null, voice = null, extra = null, cast = null } = {}) {
   const beats = script.map((b, i) => ({ ...b, dur: i + 1 < script.length ? script[i + 1].at - b.at : 0 }));
   const lastHead = beats.map(b => b.shot).lastIndexOf('head');
-  const run = { beats, i: 0, t: 0, time: 0, done: false, v: null, log: [] };
+  const run = { beats, i: 0, t: 0, time: 0, done: false, v: null, log: [], host: script.host ?? null };
   let token = 0;
   const note = (e, o = {}) => run.log.push({ e, beat: run.i, time: +run.time.toFixed(3), ...o });
+  // A beat's length as text: a head shot holds until its words ({name} filled in) are typed, plus TEXT_BEAT.
+  const asText = b => (b.shot === 'head' ? Math.max(b.dur, (b.text ?? '').replaceAll('{name}', name).length / TYPE_CPS + TEXT_BEAT) : b.dur);
 
+  if (cast) {
+    Promise.resolve(cast).then(c => {
+      if (!c?.heads?.length || run.done || c.heads.some(h => run.i >= h.i)) return; // too late: the script's lines
+      for (const h of c.heads) Object.assign(beats[h.i], { says: h.says, text: h.text });
+      c.keep?.();
+    }, () => {});
+  }
   if (extra && lastHead >= 0) {
     Promise.resolve(extra).then(line => {
       if (!line?.text || run.done || run.i > lastHead) return; // too late: that shot is gone
@@ -180,11 +263,11 @@ export function createTransmissionRun(script, { name = 'DRIVER', driver = null, 
 
   // How long this beat lasts: Infinity while his line runs.
   function length(b, v) {
-    if (!v || v.state === 'failed') return b.dur;
+    if (!v || v.state === 'failed') return asText(b);
     if (v.state === 'asked') {
       if (run.t < VOICE_WAIT) return Infinity;
-      token++; voice.stop(); v.state = 'failed'; note('gave up'); // it never started: the fixed timing from here
-      return b.dur;
+      token++; voice.stop(); v.state = 'failed'; note('gave up'); // it never started: as text from here
+      return asText(b);
     }
     if (v.state === 'playing') {
       if (run.t < v.startT + v.secs + VOICE_GRACE) return Infinity;
@@ -224,7 +307,7 @@ export function createTransmissionRun(script, { name = 'DRIVER', driver = null, 
       const live = v.state === 'playing' && into >= 0 && (env ? soundingAt(env, f) : into < v.secs - 0.1);
       jawOpen = live && Math.floor(into * JAW_HZ) % 2 === 0;
     }
-    return { shot: b.shot, text, typed, jawOpen, since: t, index: run.i, done: run.done, voiced: !!v && v.state !== 'failed', bag: b.bag ?? null };
+    return { shot: b.shot, text, typed, jawOpen, since: t, index: run.i, done: run.done, voiced: !!v && v.state !== 'failed', bag: b.bag ?? null, host: run.host };
   };
 
   // A skip: silence him and cut to the closing static.
@@ -264,35 +347,39 @@ function staticAmount(s) {
   return s.shot === 'boot' || s.shot === 'end' ? 0.12 : 0.03;
 }
 
-function drawHead(c, s, t, assets) {
-  const g = c.createLinearGradient ? c.createLinearGradient(0, 0, 0, H) : null;
-  if (g) { g.addColorStop(0, '#1a0806'); g.addColorStop(1, '#4a1408'); c.fillStyle = g; } else c.fillStyle = '#2a0c06';
+function drawHead(c, s, t, assets, host = HOSTS.kingCinder) {
+  const king = host === HOSTS.kingCinder, g = c.createLinearGradient ? c.createLinearGradient(0, 0, 0, H) : null;
+  if (g) { g.addColorStop(0, host.sky[0]); g.addColorStop(1, host.sky[1]); c.fillStyle = g; } else c.fillStyle = king ? '#2a0c06' : host.sky[1];
   c.fillRect(0, 0, W, H);
   const pulse = Math.floor(t * 2.5) % 2; // frames 0/1 (and 2/3) pulse the seams and eyes
-  const p = assets.portrait?.('kingCinder', (s.jawOpen ? 2 : 0) + pulse);
+  const p = assets.portrait?.(host.portrait, (s.jawOpen ? 2 : 0) + pulse);
   if (!p) return;
   const img = p.canvas ?? p, pw = img.width, ph = img.height, S = 3;
-  const x0 = Math.round((W - pw * S) / 2), y0 = Math.round(H - BAR - 40 - ph * S + 20);
+  const x0 = Math.round((W - pw * S) / 2), y0 = Math.max(BAR + 2, Math.round(H - BAR - 40 - ph * S + 20)); // a tall bust keeps its head below the letterbox
   c.imageSmoothingEnabled = false;
   for (let row = 0; row < ph; row += 2) { // heat haze: each strip wobbles sideways a pixel
     const dx = Math.round(Math.sin(t * 5 + row * 0.35)) * S;
     c.drawImage(img, 0, row, pw, 2, x0 + dx, y0 + row * S, pw * S, 2 * S);
   }
-  for (let d = 0; d < 6; d++) { // lava drips falling off the jaw and shoulders
+  if (king) for (let d = 0; d < 6; d++) { // lava drips falling off the jaw and shoulders
     const fall = (t * 0.7 + d * 0.37) % 1, x = x0 + Math.round(pw * S * (0.2 + 0.12 * d));
     c.fillStyle = fall < 0.8 ? COLOR.accent : COLOR.gold;
     c.fillRect(x, y0 + ph * S * 0.55 + fall * ph * S * 0.5, S, S * 2);
+  } else for (let d = 0; d < 40; d++) { // Charlie: flecks of static round the set, and a studio colour-bar strip
+    c.fillStyle = hash(d, 3, Math.floor(t * 12)) < 0.5 ? '#e8e8f0' : '#3a3a48';
+    c.fillRect(Math.floor(hash(d, 1, Math.floor(t * 12)) * W), Math.floor(hash(d, 2, Math.floor(t * 12)) * H), S, S);
   }
-  c.fillStyle = rgba(255, 90, 20, 0.05 + 0.04 * pulse); // the glow he gives off
+  if (!king) ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'].forEach((col, i) => { c.fillStyle = col; c.fillRect(i * (W / 7), 0, W / 7 + 1, 6); });
+  c.fillStyle = rgba(...host.glow, 0.05 + 0.04 * pulse); // the glow he gives off
   c.fillRect(0, 0, W, H);
 }
 
-function drawScene(c, s, t, assets) {
+function drawScene(c, s, t, assets, host) {
   c.fillStyle = '#000';
   c.fillRect(0, 0, W, H);
   if (s.shot === 'title') assets.flyover?.(c, s.since);
   else if (s.shot === 'ride') { c.fillStyle = '#120808'; c.fillRect(0, 0, W, H); assets.ride?.(c, s.since); }
-  else if (s.shot === 'head') drawHead(c, s, t, assets);
+  else if (s.shot === 'head') drawHead(c, s, t, assets, host);
 }
 
 // Posterise and dither the half-res frame, mixing in static.
@@ -320,7 +407,7 @@ function wrapWords(text, width, scale) {
   return lines;
 }
 
-function drawOverlay(ctx, s, t) {
+function drawOverlay(ctx, s, t, host = HOSTS.kingCinder) {
   const blink = Math.floor(t * 3) % 2 === 0, cursor = s.typed.length < s.text.length || blink ? '_' : '';
   if (s.shot === 'boot' || (s.shot === 'end' && s.text)) {
     const sc = TEXT.heading.scale, x = (W - textWidth(s.text, sc)) / 2;
@@ -328,13 +415,13 @@ function drawOverlay(ctx, s, t) {
   } else if (s.shot === 'title') {
     const sc = TEXT.display.scale, x = (W - textWidth(s.text, sc)) / 2;
     drawText(ctx, s.typed, x, 120, COLOR.gold, COLOR.outline, sc);
-    if (s.typed === s.text) drawText(ctx, 'SERIES 1   FOUR RACES   ONE KING', (W - textWidth('SERIES 1   FOUR RACES   ONE KING', 2)) / 2, 160, COLOR.text, COLOR.shadow, TEXT.body.scale);
+    if (s.typed === s.text) drawText(ctx, host.tagline, (W - textWidth(host.tagline, 2)) / 2, 160, COLOR.text, COLOR.shadow, TEXT.body.scale);
   } else if (s.shot === 'head') {
     const sc = TEXT.body.scale, lines = wrapWords(s.text.toUpperCase(), W - 80, sc);
     const y0 = H - BAR - 14 - lines.length * 13;
     ctx.fillStyle = tint('black', 0.55);
     ctx.fillRect(30, y0 - 18, W - 60, lines.length * 13 + 24);
-    drawText(ctx, 'KING CINDER', 40, y0 - 13, COLOR.accent, COLOR.shadow, 1);
+    drawText(ctx, host.name, 40, y0 - 13, COLOR.accent, COLOR.shadow, 1);
     let left = s.typed.length;
     lines.forEach((l, i) => {
       const shown = l.slice(0, Math.max(0, left));
@@ -384,12 +471,13 @@ function crt(ctx, b, t, frame) {
 }
 
 export function drawTransmission(ctx, script, t, assets = {}) {
-  drawTransmissionFrame(ctx, transmissionAt(script, t, assets.name), t, assets);
+  drawTransmissionFrame(ctx, { ...transmissionAt(script, t, assets.name), host: script.host ?? null }, t, assets);
 }
 // s: what to show (transmissionAt, or a run's frame()); t: seconds since the transmission began (noise, pulses).
+// s.host: whose transmission it is (a HOSTS key; King Cinder when none).
 export function drawTransmissionFrame(ctx, s, t, assets = {}) {
-  const b = buffers(assets), frame = Math.floor(t * 24);
-  drawScene(b.sctx, s, t, assets);
+  const b = buffers(assets), frame = Math.floor(t * 24), host = HOSTS[s.host] ?? HOSTS.kingCinder;
+  drawScene(b.sctx, s, t, assets, host);
   b.lctx.imageSmoothingEnabled = true; // average down, so the dither has something to work with
   b.lctx.drawImage(b.src, 0, 0, LO_W, LO_H);
   const amount = staticAmount(s);
@@ -397,7 +485,7 @@ export function drawTransmissionFrame(ctx, s, t, assets = {}) {
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(b.lo, 0, 0, W, H);
-  if (amount < 1) drawOverlay(ctx, s, t);
+  if (amount < 1) drawOverlay(ctx, s, t, host);
   crt(ctx, b, t, frame);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, BAR);

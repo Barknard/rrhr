@@ -1,18 +1,20 @@
 import { textWidth } from './uiFont.js'; // numeric-scale width: flame text, wrapping and letter boxes size text per call
 import { COLOR, LAYOUT, TIMING, tint, smoke, drawStyled, styledWidth } from './theme.js';
-import { MENU, OPTIONS, RIDE_ROWS, SERIES_ITEMS, driverList, vehicleList, pickedDriver, pickedVehicle, storeRows } from './screens.js';
+import { MENU, OPTIONS, RIDE_ROWS, SERIES_ITEMS, driverList, vehicleList, pickedDriver, pickedVehicle, storeRows, menuLabel, nextSeries } from './screens.js';
 import { drawIcon, WEAPON_INFO } from './icons.js';
 import { WEAPONS } from '../combat/weapons.js';
 import { statBars } from '../drivers/drivers.js';
 import { CLASSES } from '../cars/carStats.js';
 import { driverDef, vehicleStats } from '../series/bosses.js';
+import { shopFor } from '../series/shops.js';
+import { PACKS, packOfBoss, QUICK_RACE, TRACKS } from '../kit/packs.js';
 import { softKeys } from './softKeyboard.js';
 import { padText } from '../game/gamepad.js';
 import { kbIndex } from './screens.js';
 import { ECONOMY, LINES, MAX_LEVEL, money } from '../series/economy.js';
 import { priceOf, canSellBack, statLines } from '../series/store.js';
 
-// Draws whichever front-end screen is active, at 640x360. assets: { lava, showcase, portrait(key, frame), hits? }.
+// Draws whichever front-end screen is active, at 640x360. assets: { lava, showcase, portrait(key, frame), thumb?(key, frame), hits? }.
 // Each screen registers its clickable rectangles in assets.hits as it draws (see pointer() in screens.js).
 const W = 640, H = 360;
 const hit = (a, x, y, w, h, action) => a.hits?.add(x, y, w, h, action);
@@ -93,7 +95,7 @@ function drawTitle(ctx, s, a) {
   MENU.forEach((m, i) => {
     ctx.save(); ctx.translate(slide(i + 1), 0);
     const y = 190 + i * 18, sel = i === s.menuIdx;
-    const label = m.disabled ? `${m.label}` : m.label;
+    const label = m.disabled ? `${m.label}` : menuLabel(s, m); // SERIES: <NAME> once Series 2 is unlocked (left / right picks)
     drawStyled(ctx, label, W / 2, y, 'body', m.disabled ? 'dim' : sel ? 'gold' : 'text', { align: 'center' });
     if (sel) { const w = styledWidth(label, 'body') / 2 + 14; drawStyled(ctx, '>', W / 2 - w - 4 + (blink(s.t, 4) ? 0 : 2), y, 'body', 'accent'); drawStyled(ctx, '<', W / 2 + w - 2 - (blink(s.t, 4) ? 0 : 2), y, 'body', 'accent'); }
     if (m.disabled) drawStyled(ctx, 'SOON', W / 2 + 84, y + 3, 'small', 'soon', { shadow: null });
@@ -119,7 +121,7 @@ function drawOptions(ctx, s, a) {
 
 function portrait(ctx, a, key, cx, by, t, i = 0) {
   const frame = (t + i * 0.7) % 3.2 > 3.0 ? 1 : 0; // a blink / glow every few seconds
-  const p = a.portrait(key, frame);
+  const p = (a.thumb ?? a.portrait)(key, frame); // (a.thumb: a portrait too tall for a small card at half size: showcase.js)
   ctx.drawImage(p.canvas, Math.round(cx - p.canvas.width / 2), Math.round(by - p.canvas.height));
 }
 
@@ -222,7 +224,7 @@ function drawDriverPhase(ctx, s, a) {
   footer(ctx, s, 'ARROWS PICK A DRIVER   ENTER TO LOCK IN   ESC BACK');
 }
 
-// King Cinder talks with his jaw (frames 2 and 3); everyone else blinks now and then (frame 1).
+// A boss talks with his jaw (frames 2 and 3); everyone else blinks now and then (frame 1).
 const frameOf = (key, t, i = 0) => ((t + i * 0.7) % 3.2 > 3.0 ? 1 : 0);
 
 // Phase 2, full screen: the turntable, the combined stats, the weapons, the ride strip and GO TO RACE / BACK.
@@ -316,7 +318,7 @@ function drawVs(ctx, s, a) {
   });
   const pulse = 9 + (Math.floor(s.t * 8) % 2);
   flameText(ctx, 'VS', 300, 150, pulse, s.t);
-  drawStyled(ctx, 'SLAG PIT SPEEDWAY', 300, 222, 'body', 'text', { align: 'center' });
+  drawStyled(ctx, TRACKS[QUICK_RACE].name, 300, 222, 'body', 'text', { align: 'center' }); // the quick race's course
   if (blink(s.t, 3)) drawStyled(ctx, 'GET READY TO GET WRECKED', 300, 244, 'small', 'gold', { align: 'center' });
   hit(a, 0, 0, W, H, { a: 'ok' }); // a click skips
 }
@@ -456,7 +458,7 @@ function earnings(ctx, e, purse) {
   row(3, 'PURSE', purse, 'gold');
 }
 
-// ---------- THE SLAG SHOP, between series races ----------
+// ---------- the series' store, between series races ----------
 // Left: the upgrade lines, the ammo, the weapon shelf and a line about the selection. Right: the purse, the car's
 // numbers (now, and after the selected buy) and the weapon pickers. Along the bottom: START NEXT RACE, QUIT SERIES.
 export const STORE = {
@@ -467,8 +469,9 @@ export const STORE = {
   side_: { purseY: 52, carY: 86, headY: 100, statY: 110, statH: 10, nowR: 572, nextR: 624, pickY: 204, pickH: 24, pickGap: 26, rivalsY: 262 },
   buttons: { y: 284, h: 30 }, helpY: 322,
 };
+// The store's own words. Its sign and any of these it renames are the series' (its pack's shop: series/shops.js).
 export const STORE_TEXT = {
-  title: 'THE SLAG SHOP', purse: 'PURSE', upgrades: 'UPGRADES', ammo: 'AMMO: ONE MORE EVERY LAP', shelf: 'WEAPON SHELF',
+  purse: 'PURSE', upgrades: 'UPGRADES', ammo: 'AMMO: ONE MORE EVERY LAP', shelf: 'WEAPON SHELF',
   empty: 'NOTHING ON THE SHELF YET', rivals: 'RIVALS ARE UPGRADING TOO', now: 'NOW', next: 'NEXT', need: 'NEED',
   sell: 'SELL BACK', sellShort: 'SELL', max: 'MAX', owned: 'OWNED', start: 'START NEXT RACE', quit: 'QUIT SERIES', gun: 'GUN', drop: 'DROP',
   info: {
@@ -508,7 +511,7 @@ function storeRow(ctx, s, a, id, i, y) {
   const price = priceOf(g, id, st.registry), broke = price !== null && price > g.purse, line = LINES.includes(id);
   if (on) { ctx.fillStyle = blink(s.t, 3) ? COLOR.rowHi : COLOR.rowHiDim; ctx.fillRect(R.x, y, R.w, R.h); }
   hit(a, R.x, y, R.w, R.h, { a: 'select', i });
-  drawStyled(ctx, itemName(st, id), C.name, y + 4, 'body', broke ? 'dim' : on ? 'gold' : 'text');
+  drawStyled(ctx, shopFor(s.series?.seriesKey).lines?.[id] ?? itemName(st, id), C.name, y + 4, 'body', broke ? 'dim' : on ? 'gold' : 'text'); // Series 2 renames the lines
   const fresh = g.visit?.filter(v => v.id === id).length ?? 0;
   if (line) pips(ctx, C.pips, y + 5, g.levels[id], MAX_LEVEL, fresh);
   else pips(ctx, C.pips, y + 5, g.ammo[id.slice(5)] ? 1 : 0, 1, fresh);
@@ -569,7 +572,7 @@ export function storeInfo(s) {
 function drawStore(ctx, s, a) {
   a.lava.draw(ctx, s.t, 2);
   const st = s.store, g = st.garage, L = STORE.list, S = STORE.side, P = STORE.side_, rows = storeRows(s), item = rows[st.idx];
-  if (!s.captionOn) flameText(ctx, T.title, W / 2, 8, 4, s.t);
+  if (!s.captionOn) flameText(ctx, shopFor(s.series?.seriesKey).title, W / 2, 8, 4, s.t); // the series' own shop sign
 
   // the left: upgrades, ammo, the shelf, and a line about the selection
   box(ctx, L.x, L.y, L.w, L.h);
@@ -578,7 +581,7 @@ function drawStore(ctx, s, a) {
   LINES.forEach((id, n) => storeRow(ctx, s, a, id, rows.indexOf(id), STORE.linesY + n * STORE.row.gap));
   drawStyled(ctx, T.ammo, 16, STORE.ammoY - 9, 'small', 'muted');
   ['ammo.forward', 'ammo.drop'].forEach((id, n) => storeRow(ctx, s, a, id, rows.indexOf(id), STORE.ammoY + n * STORE.row.gap));
-  drawStyled(ctx, T.shelf, 16, STORE.shelfY - 10, 'small', 'muted');
+  drawStyled(ctx, shopFor(s.series?.seriesKey).words?.shelf ?? T.shelf, 16, STORE.shelfY - 10, 'small', 'muted');
   const shelf = shelfPage(s), K = STORE.tile;
   if (!shelf.tiles.length) drawStyled(ctx, T.empty, 16, STORE.shelfY + 4, 'small', 'dim');
   if (shelf.more) drawStyled(ctx, `${shelf.page + 1}/${shelf.pages}`, L.x + L.w - 8, STORE.shelfY - 10, 'small', 'muted', { align: 'right' }); // more than fits: UP/DOWN pages through
@@ -613,30 +616,35 @@ function drawStore(ctx, s, a) {
   quitAsk(ctx, s, a);
 }
 
+// The boss of the series on the screen (the view's boss: his driver key), from his pack; the first series' when none.
+const bossHere = s => (packOfBoss(s.series?.boss) ?? PACKS[0]).boss;
+
 function drawChampion(ctx, s, a) {
   a.lava.draw(ctx, s.t, 2);
   flameText(ctx, 'SERIES CHAMPION', W / 2, 24, 6, s.t);
   box(ctx, 120, 80, 400, 64);
   drawStyled(ctx, 'UNLOCKED', W / 2, 88, 'small', 'muted', { align: 'center' });
-  drawStyled(ctx, 'KING CINDER AND THE SLAGHOG', W / 2, 102, 'body', 'gold', { align: 'center' });
+  const boss = bossHere(s), next = nextSeries(s); // the series' boss (its pack); a LOCKED next series: COMING SOON
+  drawStyled(ctx, boss.screen.champion, W / 2, 102, 'body', 'gold', { align: 'center' });
   drawStyled(ctx, 'ARE ON YOUR SELECT SCREENS', W / 2, 122, 'small', 'text', { align: 'center' });
   box(ctx, 220, 152, 200, 120, COLOR.portraitBack, COLOR.panelEdge); // the next boss, in silhouette
   ctx.fillStyle = COLOR.shadow;
   ctx.beginPath(); ctx.ellipse(320, 196, 34, 30, 0, 0, Math.PI * 2); ctx.fill();
   ctx.fillRect(278, 222, 84, 46);
   drawStyled(ctx, '?', 320, 186, 'heading', 'dim', { align: 'center' });
-  drawStyled(ctx, 'NEXT SERIES - COMING SOON', W / 2, 278, 'small', 'amber', { align: 'center' });
+  drawStyled(ctx, next ? `NEXT: ${next.name} - PICK IT ON THE TITLE SCREEN` : 'NEXT SERIES - COMING SOON', W / 2, 278, 'small', 'amber', { align: 'center' });
   seriesButtons(ctx, s, a, 296);
 }
 
 function drawBeaten(ctx, s, a) {
   a.lava.draw(ctx, s.t, 2);
-  flameText(ctx, 'KING CINDER WINS', W / 2, 20, 5, s.t);
-  const talk = Math.floor(s.t * 4.5) % 2, p = a.portrait('kingCinder', blink(s.t, 0.5) ? 2 + talk : 0);
+  const boss = bossHere(s); // the series' boss (its pack)
+  flameText(ctx, boss.screen.wins, W / 2, 20, 5, s.t);
+  const talk = Math.floor(s.t * 4.5) % 2, p = a.portrait(boss.driver.key, blink(s.t, 0.5) ? 2 + talk : 0);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(p.canvas, Math.round(W / 2 - p.canvas.width), Math.round(232 - p.canvas.height * 2), p.canvas.width * 2, p.canvas.height * 2);
-  drawStyled(ctx, 'YOU FINISHED BEHIND THE KING', W / 2, 246, 'body', 'text', { align: 'center' });
-  drawStyled(ctx, 'RETRY FINALE: SAME PICKS, STRAIGHT BACK TO THE CRUCIBLE', W / 2, 266, 'small', 'muted', { align: 'center' });
+  drawStyled(ctx, boss.screen.beaten[0], W / 2, 246, 'body', 'text', { align: 'center' });
+  drawStyled(ctx, boss.screen.beaten[1], W / 2, 266, 'small', 'muted', { align: 'center' });
   seriesButtons(ctx, s, a, 290);
   quitAsk(ctx, s, a);
 }
@@ -666,7 +674,7 @@ export function drawScreen(ctx, s, assets, dt = 1 / 60) {
 
 // The caption strip for whatever the announcer is saying, word-wrapped. x/w place it (the race keeps it clear
 // of the HUD in the bottom-left corner).
-// who: the speaker's name on the strip (King Cinder has his say before the finale; everything else is Mel).
+// who: the speaker's name on the strip (a boss has his say before the finale; everything else is Mel).
 export function drawCaption(ctx, text, alpha = 1, { x = LAYOUT.caption.x, w = LAYOUT.caption.w, top = null, who = 'MEL' } = {}) {
   if (!text) return;
   const indent = Math.max(34, styledWidth(`${who}:`, 'small') + 11); // (MEL: keeps its 34)

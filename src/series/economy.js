@@ -24,8 +24,7 @@ export const ECONOMY = {
     handler: ['tires', 'engine', 'tires', 'nitro', 'engine', 'armor', 'tires', 'engine'],
     allRounder: ['engine', 'armor', 'tires', 'nitro', 'engine', 'tires', 'armor', 'nitro'],
   },
-  // King Cinder's levels in the finale, so he stays about as beatable for an upgraded player as he was for a stock one.
-  boss: { engine: 3, armor: 2, tires: 1, nitro: 1 },
+  // (A boss's own levels in the finale are his pack's: packs/<key>/boss/boss.js upgrades.)
 };
 
 export const LINES = Object.keys(ECONOMY.lines);

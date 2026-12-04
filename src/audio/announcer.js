@@ -1,12 +1,24 @@
 import { LINES, TRIGGERS } from './lines.js';
-import { BOSS } from '../series/bosses.js';
+import { packOfBoss } from '../kit/packs.js';
+import { MEL_ON_ANY_BOSS } from '../series/bosses.js';
 
-const isBoss = c => c?.stats?.driver === BOSS.driver; // King Cinder, in a series finale
+// A series boss's car (any series' boss: in a finale, or a quick race once he is unlocked) -> his pack's boss
+// (packs/<key>/boss/boss.js, through the registry). Mel's reactions to him: his own groups (his boss.js `mel`), else
+// the generic set with his name as {boss}.
+const bossOf = c => packOfBoss(c?.stats?.driver)?.boss;
+const isBoss = c => !!bossOf(c);
+const bossLine = (c, moment) => bossOf(c).mel?.[`boss_${moment}`] ?? MEL_ON_ANY_BOSS[moment];
+const bossName = c => bossOf(c).driver.name;
 import { standings } from '../game/race.js';
 
-// The line Mel opens a race with (said on the grid, before the countdown): King Cinder on the grid gets boss_enter,
-// a series' first race the season opener, any other race the track intro. seriesRace: the series race index, or null.
-export const introTrigger = (race, seriesRace = null) => (race.cars.some(isBoss) ? 'boss_enter' : seriesRace === 0 ? 'season_start' : 'intro');
+// The line Mel opens a race with (said on the grid, before the countdown): a boss on the grid gets his entrance
+// (his own boss_enter group, else boss_any_enter), a series' first race the season opener, any other race
+// the track intro. seriesRace: the series race index, or null. introVars: what the entrance fills in ({boss}).
+export const introTrigger = (race, seriesRace = null) => {
+  const boss = race.cars.find(isBoss);
+  return boss ? bossLine(boss, 'enter') : seriesRace === 0 ? 'season_start' : 'intro';
+};
+export const introVars = race => { const c = race.cars.find(isBoss); return c ? { boss: bossName(c) } : {}; };
 
 // "Big Mouth" Mel Mangano's brain. Pure: it watches the race (events plus snapshots) and returns at most one
 // line per call, chosen by priority, chance and cooldown from per-trigger shuffle bags that never repeat a
@@ -132,7 +144,7 @@ export function createAnnouncer({ lines = LINES, triggers = TRIGGERS, rng = Math
           } else if (e.cause === 'bomb') add('kill_bomb', { victim: who });
           else add('self_wreck', { name: who });
           track.killedBy.set(e.car, k);
-          if (isBoss(e.car)) add('boss_wrecked', { killer: name(k) });
+          if (isBoss(e.car)) add(bossLine(e.car, 'wrecked'), { killer: name(k), boss: bossName(e.car) });
           break;
         }
         case 'flyoff': add('flyoff', { name: who }); break;
@@ -162,9 +174,9 @@ export function createAnnouncer({ lines = LINES, triggers = TRIGGERS, rng = Math
         case 'finish': {
           const fin = race.finishOrder ?? [];
           if (e.place === 2 && fin[0] && Math.abs((e.car.finishTime ?? 0) - (fin[0].finishTime ?? 0)) < 0.5) add('photo_finish', { winner: name(fin[0]), second: who });
-          if (isBoss(e.car) && firstHuman && !race.cars.some(c => c.human && c.finished && c !== e.car)) add('boss_wins', { name: name(firstHuman) });
+          if (isBoss(e.car) && firstHuman && !race.cars.some(c => c.human && c.finished && c !== e.car)) add(bossLine(e.car, 'wins'), { name: name(firstHuman), boss: bossName(e.car) });
           if (!e.car.human) break;
-          if (boss && !boss.finished) add('boss_beaten', { name: who });
+          if (boss && !boss.finished) add(bossLine(boss, 'beaten'), { name: who, boss: bossName(boss) });
           if (e.place === 1) add('win_human', { name: who });
           else if (e.place === race.cars.length) add('finish_last', { name: who });
           else add('finish_mid', { name: who, place: PLACES[e.place - 1] });
@@ -187,7 +199,9 @@ export function createAnnouncer({ lines = LINES, triggers = TRIGGERS, rng = Math
     });
 
     if (race.phase === 'racing') {
-      if (track.leader && leader !== track.leader && race.time > 3) add(isBoss(leader) ? 'boss_leads' : 'lead_change', { leader: name(leader), loser: name(track.leader) });
+      if (track.leader && leader !== track.leader && race.time > 3) {
+        add(isBoss(leader) ? bossLine(leader, 'leads') : 'lead_change', { leader: name(leader), loser: name(track.leader), ...(isBoss(leader) ? { boss: bossName(leader) } : {}) });
+      }
       track.leader = leader;
       const second = order[1];
       if (second && race.track?.length && leader.dist - second.dist > race.track.length / 2) add('blowout', {});

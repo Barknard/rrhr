@@ -1,8 +1,9 @@
 import { createSeries, entrantsFor, recordRace, startNextRace, retryFinale, saveUnlock, PLAYER_ID, BOSS_ID } from './series.js';
-import { driverDef, vehicleStats } from './bosses.js';
+import { driverDef, vehicleStats, bossOf, fill } from './bosses.js';
 import { TRACKS } from '../track/tracks.js';
 import { openVisit, closeVisit } from './store.js';
 import { WEAPONS } from '../combat/weapons/index.js';
+import { toyOpen } from './toys.js';
 
 // The series as the game plays it: which transmission, race or screen comes next. Pure (no DOM, no clock); the
 // game asks and does what it's told.
@@ -14,12 +15,14 @@ import { WEAPONS } from '../combat/weapons/index.js';
 //   retry()        -> race 4 again, same grid, same money and upgrades as at its first start, no taunt or store
 //   view()         -> the standings view as it stands
 // weapons: the weapons registry (default the game's own), handed to the store for its shelf.
-export function createSeriesFlow({ def, player, rng = Math.random, storage = null, weapons = WEAPONS }) {
+export function createSeriesFlow({ def, player, rng = Math.random, storage = null, weapons: allWeapons = WEAPONS }) {
+  const weapons = Object.fromEntries(Object.entries(allWeapons).filter(([, w]) => toyOpen(w.series, def.key))); // this series' shelf (series/toys.js)
   const series = createSeries({ def, player, rng });
+  const boss = bossOf(def);
   let taunted = false, shopped = 0; // shopped: the store has been visited after this many races
   const nameOf = e => driverDef(e.driver).short.toUpperCase();
   const all = () => [{ id: PLAYER_ID, driver: player.driver, vehicle: player.vehicle, isPlayer: true }, ...series.rivals,
-    ...(series.race === 3 || series.results.length > 3 ? [{ id: BOSS_ID, driver: 'kingCinder', vehicle: 'slaghog', isBoss: true }] : [])];
+    ...(series.race === 3 || series.results.length > 3 ? [{ id: BOSS_ID, driver: boss.driver, vehicle: boss.vehicle, isBoss: true }] : [])];
   const byId = id => all().find(e => e.id === id);
 
   function raceOrder() {
@@ -35,13 +38,14 @@ export function createSeriesFlow({ def, player, rng = Math.random, storage = nul
     const done = series.results.length, next = def.tracks[done];
     const place = last.indexOf(PLAYER_ID) + 1;
     const caption = series.state === 'finale' && series.bossOut
-      ? `KING CINDER TAKES ${nameOf(byId(series.bossOut))}'S SEAT FOR THE FINALE`
+      ? fill(boss.takesSeat, { boss: boss.name, name: nameOf(byId(series.bossOut)) }) // the boss's own words (his pack)
       : next ? `NEXT: ${TRACKS[next].name.toUpperCase()}` : '';
     return {
       race: done, total: def.tracks.length, place,
       result: last.map(id => ({ name: nameOf(byId(id)), isPlayer: id === PLAYER_ID, isBoss: id === BOSS_ID })),
       table, caption, unlocked: [...series.unlocked],
       earned: series.earned ? { ...series.earned } : null, purse: series.garage.purse,
+      seriesKey: def.key, boss: boss.driver, // the screens name the boss and skin the shop from these
     };
   }
 
@@ -50,7 +54,7 @@ export function createSeriesFlow({ def, player, rng = Math.random, storage = nul
     const done = series.results.length, next = def.tracks[done];
     return {
       garage: series.garage, weapons, vehicle: player.vehicle, driver: player.driver, race: done, total: def.tracks.length,
-      nextTrack: next ? TRACKS[next].name.toUpperCase() : '', rivalsUpgrading: true,
+      nextTrack: next ? TRACKS[next].name.toUpperCase() : '', rivalsUpgrading: true, seriesKey: def.key,
     };
   }
 
